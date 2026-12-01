@@ -53,7 +53,8 @@ final class PolyCubes {
     private PolyCubes() {
     }
 
-    private static PolyCube p(int high, int low, boolean flat, boolean basic, int[][] cubes) {
+    private static PolyCube p(final int high, final int low, final boolean flat, final boolean basic,
+            final int[][] cubes) {
         return new PolyCube(Arrays.stream(cubes).map(Point::of).toList(), high, low, flat, basic);
     }
 }

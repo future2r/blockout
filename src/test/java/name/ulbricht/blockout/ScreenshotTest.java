@@ -16,8 +16,6 @@ import javax.imageio.ImageIO;
 import javafx.application.Platform;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.image.PixelReader;
-import javafx.scene.image.WritableImage;
 import javafx.scene.transform.Transform;
 
 import org.junit.jupiter.api.Test;
@@ -30,21 +28,24 @@ class ScreenshotTest {
 
     @Test
     void renderScenes() throws Exception {
-        Path dir = Path.of(System.getProperty("shots"));
+        final var dir = Path.of(System.getProperty("shots"));
         Files.createDirectories(dir);
         Platform.startup(() -> { });
-        CompletableFuture<Void> done = new CompletableFuture<>();
+        final var done = new CompletableFuture<Void>();
         Platform.runLater(() -> {
             try {
                 shoot(dir.resolve("game.png"), r -> r.drawGame(playedGame(Setup.FLAT_FUN, 7, 40), 12345));
                 shoot(dir.resolve("game3x3.png"), r -> r.drawGame(playedGame(Setup.MANIA_3D, 2, 9), 1806));
-                shoot(dir.resolve("game7x4.png"), r -> r.drawGame(playedGame(new Setup(7, 4, 8, BlockSet.EXTENDED), 3, 14), 0));
-                Game right = pushedRight();
+                shoot(dir.resolve("game7x4.png"),
+                        r -> r.drawGame(playedGame(new Setup(7, 4, 8, BlockSet.EXTENDED), 3, 14), 0));
+                final var right = pushedRight();
                 shoot(dir.resolve("right-falling.png"), r -> r.drawGame(right, 0));
                 right.press(Game.Action.DROP);
-                for (double t = 3.01; t < 4; t += 0.01) {
+                for (var t = 3.01; t < 4; t += 0.01) {
                     right.update(t);
-                    if (right.cubesPlayed() > 0) break;
+                    if (right.cubesPlayed() > 0) {
+                        break;
+                    }
                 }
                 shoot(dir.resolve("right-landed.png"), r -> r.drawScreen(right.setup(), right.pit(), 0, 0, 0, 0));
                 shoot(dir.resolve("menu.png"), r -> {
@@ -58,7 +59,7 @@ class ScreenshotTest {
                             new HallOfFame.Entry("", 999, "27.10.26")), 1, "Clau", true);
                 });
                 done.complete(null);
-            } catch (Throwable t) {
+            } catch (final Throwable t) {
                 done.completeExceptionally(t);
             }
         });
@@ -67,28 +68,42 @@ class ScreenshotTest {
 
     /// Plays a game by dropping blocks at random positions, then starts a turn of the next
     /// block, so the picture shows the turn animation (or the spark of a blocked turn).
-    private static Game playedGame(Setup setup, long seed, int blocks) {
-        Random rnd = new Random(seed);
-        Game game = new Game(setup, 0, new Random(seed), _ -> { }, 0);
-        double t = 0.01;
-        Game.Action[] turns = {Game.Action.ROT_X, Game.Action.ROT_Z, Game.Action.ROT_Y};
-        for (int b = 0; b < blocks && game.state() == Game.State.PLAYING; b++) {
-            List<Game.Action> moves = new ArrayList<>();
-            if (rnd.nextBoolean()) moves.add(turns[rnd.nextInt(turns.length)]);
-            for (int i = rnd.nextInt(setup.width()); i > 0; i--) moves.add(Game.Action.RIGHT);
-            for (int i = rnd.nextInt(setup.height()); i > 0; i--) moves.add(Game.Action.DOWN);
-            for (Game.Action a : moves) {
+    private static Game playedGame(final Setup setup, final long seed, final int blocks) {
+        final var rnd = new Random(seed);
+        final var game = new Game(setup, 0, new Random(seed), _ -> { }, 0);
+        var t = 0.01;
+        final Game.Action[] turns = {Game.Action.ROT_X, Game.Action.ROT_Z, Game.Action.ROT_Y};
+        for (var b = 0; b < blocks && game.state() == Game.State.PLAYING; b++) {
+            final var moves = new ArrayList<Game.Action>();
+            if (rnd.nextBoolean()) {
+                moves.add(turns[rnd.nextInt(turns.length)]);
+            }
+            for (var i = rnd.nextInt(setup.width()); i > 0; i--) {
+                moves.add(Game.Action.RIGHT);
+            }
+            for (var i = rnd.nextInt(setup.height()); i > 0; i--) {
+                moves.add(Game.Action.DOWN);
+            }
+            for (final var a : moves) {
                 game.press(a);
-                game.update(t += 0.01);
-                game.update(t += 0.15);
+                t += 0.01;
+                game.update(t);
+                t += 0.15;
+                game.update(t);
             }
             game.press(Game.Action.DROP);
-            for (int i = 0; i < 40; i++) game.update(t += 0.01);
+            for (var i = 0; i < 40; i++) {
+                t += 0.01;
+                game.update(t);
+            }
         }
-        game.update(t += 0.01);
+        t += 0.01;
+        game.update(t);
         game.press(Game.Action.ROT_X);
-        game.update(t += 0.01);
-        game.update(t += 0.05);
+        t += 0.01;
+        game.update(t);
+        t += 0.05;
+        game.update(t);
         return game;
     }
 
@@ -98,31 +113,38 @@ class ScreenshotTest {
         for (long seed = 0; game == null || game.piece().size() < 4 || game.piece().depth() > 1; seed++) {
             game = new Game(Setup.FLAT_FUN, 0, new Random(seed), _ -> { }, 0);
         }
-        double t = 0.01;
+        var t = 0.01;
         game.update(t);
         game.press(Game.Action.ROT_Z);
-        game.update(t += 0.01);
-        game.update(t += 0.15);
-        for (int i = 0; i < 6; i++) {
+        t += 0.01;
+        game.update(t);
+        t += 0.15;
+        game.update(t);
+        for (var i = 0; i < 6; i++) {
             game.press(Game.Action.RIGHT);
-            game.update(t += 0.01);
-            game.update(t += 0.15);
+            t += 0.01;
+            game.update(t);
+            t += 0.15;
+            game.update(t);
         }
         return game;
     }
 
-    private static void shoot(Path file, Consumer<Renderer> scene) throws IOException {
-        Canvas canvas = new Canvas(Renderer.WIDTH * 2, Renderer.HEIGHT * 2);
+    private static void shoot(final Path file, final Consumer<Renderer> scene) throws IOException {
+        final var canvas = new Canvas(Renderer.WIDTH * 2, Renderer.HEIGHT * 2);
         canvas.getGraphicsContext2D().setTransform(2, 0, 0, 2, 0, 0);
         scene.accept(new Renderer(canvas.getGraphicsContext2D()));
-        SnapshotParameters params = new SnapshotParameters();
+        final var params = new SnapshotParameters();
         params.setTransform(Transform.scale(1, 1));
-        WritableImage img = canvas.snapshot(params, null);
-        int w = (int) img.getWidth(), h = (int) img.getHeight();
-        PixelReader pr = img.getPixelReader();
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) out.setRGB(x, y, pr.getArgb(x, y));
+        final var img = canvas.snapshot(params, null);
+        final var w = (int) img.getWidth();
+        final var h = (int) img.getHeight();
+        final var pr = img.getPixelReader();
+        final var out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++) {
+                out.setRGB(x, y, pr.getArgb(x, y));
+            }
         }
         ImageIO.write(out, "png", file.toFile());
     }

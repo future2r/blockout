@@ -26,7 +26,7 @@ final class Ega {
     private static final Color[] LAYERS = {BLUE, GREEN, CYAN, RED, MAGENTA, BROWN, LIGHT_GRAY};
 
     /// Color of layer `z` (0 = top) in a pit of the given depth.
-    static Color layer(int z, int depth) {
+    static Color layer(final int z, final int depth) {
         return LAYERS[(depth - z - 1) % LAYERS.length];
     }
 

@@ -8,7 +8,10 @@ public final class Main {
     private Main() {
     }
 
-    public static void main(String[] args) {
+    /// Launches the JavaFX application.
+    ///
+    /// @param args command line arguments, passed on to JavaFX
+    public static void main(final String[] args) {
         Application.launch(BlockoutApp.class, args);
     }
 }

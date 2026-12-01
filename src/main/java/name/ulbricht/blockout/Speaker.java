@@ -6,7 +6,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.SourceDataLine;
 
 /// PC speaker style square wave sounds, synthesized at runtime and played one after the
 /// other on a background thread.
@@ -22,10 +21,14 @@ final class Speaker {
         MENU(1200, 12),
         WELL_DONE(523, 110, 659, 110, 784, 110, 0, 40, 1047, 300);
 
-        final int[] notes;
+        private final int[] notes;
 
-        Effect(int... notes) {
+        Effect(final int... notes) {
             this.notes = notes;
+        }
+
+        int[] notes() {
+            return this.notes;
         }
     }
 
@@ -37,21 +40,25 @@ final class Speaker {
     private final BlockingQueue<Effect> queue = new LinkedBlockingQueue<>();
     private volatile boolean enabled;
 
-    Speaker(boolean enabled) {
+    Speaker(final boolean enabled) {
         this.enabled = enabled;
         Thread.ofPlatform().name("speaker").daemon().start(this::run);
     }
 
-    void setEnabled(boolean enabled) {
+    void setEnabled(final boolean enabled) {
         this.enabled = enabled;
-        if (!enabled) queue.clear();
+        if (!enabled) {
+            this.queue.clear();
+        }
     }
 
-    void play(Effect effect) {
-        if (enabled) queue.offer(effect);
+    void play(final Effect effect) {
+        if (this.enabled) {
+            this.queue.offer(effect);
+        }
     }
 
-    void play(Game.Sound sound) {
+    void play(final Game.Sound sound) {
         play(switch (sound) {
             case HIT -> Effect.HIT;
             case LAYER -> Effect.LAYER;
@@ -62,12 +69,14 @@ final class Speaker {
     }
 
     private void run() {
-        AudioFormat format = new AudioFormat(RATE, 16, 1, true, false);
-        try (SourceDataLine line = AudioSystem.getSourceDataLine(format)) {
+        final var format = new AudioFormat(RATE, 16, 1, true, false);
+        try (var line = AudioSystem.getSourceDataLine(format)) {
             line.open(format, BUFFER_FRAMES * 2);
             while (true) {
-                byte[] samples = synthesize(queue.take());
-                if (!enabled) continue;
+                final var samples = synthesize(this.queue.take());
+                if (!this.enabled) {
+                    continue;
+                }
                 // Run the line only while there is something to play: a started line that runs
                 // dry replays stale buffer contents on DirectSound, every 2 s for as long as it runs
                 line.start();
@@ -75,26 +84,28 @@ final class Speaker {
                 line.drain();
                 line.stop();
             }
-        } catch (LineUnavailableException | IllegalArgumentException e) {
+        } catch (final LineUnavailableException | IllegalArgumentException e) {
             System.err.println("No sound: " + e.getMessage());
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
         }
     }
 
     /// 16 bit little endian samples of the effect, followed by one buffer of silence so the
     /// line buffer holds nothing but silence once the effect has been played.
-    static byte[] synthesize(Effect effect) {
-        int[] n = effect.notes;
-        int total = BUFFER_FRAMES;
-        for (int i = 1; i < n.length; i += 2) total += (int) (RATE * n[i] / 1000);
-        byte[] out = new byte[total * 2];
-        int pos = 0;
-        for (int i = 0; i < n.length; i += 2) {
-            int len = (int) (RATE * n[i + 1] / 1000);
-            double period = n[i] > 0 ? RATE / n[i] : 0;
-            for (int s = 0; s < len; s++, pos += 2) {
-                short v = period == 0 ? 0 : (s % period) < period / 2 ? AMPLITUDE : (short) -AMPLITUDE;
+    static byte[] synthesize(final Effect effect) {
+        final var n = effect.notes();
+        var total = BUFFER_FRAMES;
+        for (var i = 1; i < n.length; i += 2) {
+            total += (int) (RATE * n[i] / 1000);
+        }
+        final var out = new byte[total * 2];
+        var pos = 0;
+        for (var i = 0; i < n.length; i += 2) {
+            final var len = (int) (RATE * n[i + 1] / 1000);
+            final double period = n[i] > 0 ? RATE / n[i] : 0;
+            for (var s = 0; s < len; s++, pos += 2) {
+                final var v = period == 0 ? 0 : (s % period) < period / 2 ? AMPLITUDE : (short) -AMPLITUDE;
                 out[pos] = (byte) v;
                 out[pos + 1] = (byte) (v >> 8);
             }

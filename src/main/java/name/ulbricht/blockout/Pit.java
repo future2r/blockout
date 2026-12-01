@@ -8,72 +8,74 @@ import java.util.Arrays;
 /// The cells are stored layer by layer, so every layer is one contiguous slice.
 final class Pit {
 
-    private final int width, height, depth, layerSize;
+    private final int width;
+    private final int height;
+    private final int depth;
+    private final int layerSize;
     private final boolean[] cells;
 
-    Pit(int width, int height, int depth) {
+    Pit(final int width, final int height, final int depth) {
         this.width = width;
         this.height = height;
         this.depth = depth;
         this.layerSize = width * height;
-        this.cells = new boolean[layerSize * depth];
+        this.cells = new boolean[this.layerSize * depth];
     }
 
     int width() {
-        return width;
-    }
-
-    int height() {
-        return height;
+        return this.width;
     }
 
     int depth() {
-        return depth;
+        return this.depth;
     }
 
-    boolean inside(Point p) {
-        return p.x() >= 0 && p.x() < width && p.y() >= 0 && p.y() < height && p.z() >= 0 && p.z() < depth;
+    boolean inside(final Point p) {
+        return p.x() >= 0 && p.x() < this.width && p.y() >= 0 && p.y() < this.height
+                && p.z() >= 0 && p.z() < this.depth;
     }
 
     /// True for occupied cells and for everything outside the pit.
-    boolean blocked(Point p) {
-        return !inside(p) || cells[index(p)];
+    boolean blocked(final Point p) {
+        return !inside(p) || this.cells[index(p)];
     }
 
     /// True only for occupied cells inside the pit.
-    boolean filled(Point p) {
-        return inside(p) && cells[index(p)];
+    boolean filled(final Point p) {
+        return inside(p) && this.cells[index(p)];
     }
 
-    boolean filled(int x, int y, int z) {
+    boolean filled(final int x, final int y, final int z) {
         return filled(new Point(x, y, z));
     }
 
-    void set(Point p, boolean value) {
-        if (inside(p)) cells[index(p)] = value;
+    void set(final Point p, final boolean value) {
+        if (inside(p)) {
+            this.cells[index(p)] = value;
+        }
     }
 
-    boolean layerEmpty(int z) {
+    boolean layerEmpty(final int z) {
         return count(z) == 0;
     }
 
-    boolean layerFull(int z) {
-        return count(z) == layerSize;
+    boolean layerFull(final int z) {
+        return count(z) == this.layerSize;
     }
 
     boolean isEmpty() {
-        return count(0, cells.length) == 0;
+        return count(0, this.cells.length) == 0;
     }
 
     /// Removes all full layers, lets the layers above fall down and returns their count.
     int removeFullLayers() {
-        int removed = 0;
-        int z = depth - 1;
+        var removed = 0;
+        var z = this.depth - 1;
         while (z >= 0) {
             if (layerFull(z)) {
                 // Shift layers 0 .. z-1 down by one and clear the top layer
-                System.arraycopy(cells, 0, cells, layerSize, z * layerSize);
-                Arrays.fill(cells, 0, layerSize, false);
+                System.arraycopy(this.cells, 0, this.cells, this.layerSize, z * this.layerSize);
+                Arrays.fill(this.cells, 0, this.layerSize, false);
                 removed++;
             } else {
                 z--;
@@ -83,27 +85,29 @@ final class Pit {
     }
 
     /// Offset that would bring a cell back inside the pit, per axis.
-    Point outOfBounds(Point p) {
-        return new Point(back(p.x(), width), back(p.y(), height), back(p.z(), depth));
+    Point outOfBounds(final Point p) {
+        return new Point(back(p.x(), this.width), back(p.y(), this.height), back(p.z(), this.depth));
     }
 
-    private static int back(int v, int size) {
+    private static int back(final int v, final int size) {
         return v < 0 ? -v : v >= size ? size - v - 1 : 0;
     }
 
-    private int count(int z) {
-        return count(z * layerSize, (z + 1) * layerSize);
+    private int count(final int z) {
+        return count(z * this.layerSize, (z + 1) * this.layerSize);
     }
 
-    private int count(int from, int to) {
-        int n = 0;
-        for (int i = from; i < to; i++) {
-            if (cells[i]) n++;
+    private int count(final int from, final int to) {
+        var n = 0;
+        for (var i = from; i < to; i++) {
+            if (this.cells[i]) {
+                n++;
+            }
         }
         return n;
     }
 
-    private int index(Point p) {
-        return p.x() + p.y() * width + p.z() * layerSize;
+    private int index(final Point p) {
+        return p.x() + p.y() * this.width + p.z() * this.layerSize;
     }
 }

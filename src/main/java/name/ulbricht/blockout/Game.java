@@ -28,30 +28,43 @@ final class Game {
         ROT_Z(Rot.OZ), ROT_Y(Rot.OY), ROT_X(Rot.OX), ROT_NZ(Rot.NOZ), ROT_NY(Rot.NOY), ROT_NX(Rot.NOX),
         PAUSE;
 
-        final int dx, dy;
-        /// The quarter turn of a turn command, `null` otherwise.
-        final Rot turn;
+        private final int dx;
+        private final int dy;
+        private final Rot turn;
 
         Action() {
             this(0, 0, null);
         }
 
-        Action(int dx, int dy) {
+        Action(final int dx, final int dy) {
             this(dx, dy, null);
         }
 
-        Action(Rot turn) {
+        Action(final Rot turn) {
             this(0, 0, turn);
         }
 
-        Action(int dx, int dy, Rot turn) {
+        Action(final int dx, final int dy, final Rot turn) {
             this.dx = dx;
             this.dy = dy;
             this.turn = turn;
         }
 
+        int dx() {
+            return this.dx;
+        }
+
+        int dy() {
+            return this.dy;
+        }
+
+        /// The quarter turn of a turn command, `null` otherwise.
+        Rot turn() {
+            return this.turn;
+        }
+
         boolean isMove() {
-            return dx != 0 || dy != 0;
+            return this.dx != 0 || this.dy != 0;
         }
     }
 
@@ -101,37 +114,57 @@ final class Game {
     // Current block: logical position and rotation ...
     private PolyCube piece;
     private Point pos;
-    private Rot matRot = Rot.IDENTITY, newMatRot = Rot.IDENTITY;
+    private Rot matRot = Rot.IDENTITY;
+    private Rot newMatRot = Rot.IDENTITY;
     // ... and the position shown, which follows with an animation
-    private double vx, vy, vz;
-    private double orgX, orgY, orgZ, transX, transY, transZ;
+    private double vx;
+    private double vy;
+    private double vz;
+    private double orgX;
+    private double orgY;
+    private double orgZ;
+    private double transX;
+    private double transY;
+    private double transZ;
 
     // Running turn animation: the quarter turn, or null; a blocked turn swings back
     private Rot turn;
     private boolean turnBlocked;
     private double turnAngle;
 
-    private double startRotateTime, startTranslateTime, startStepTime, startRedTime, startPauseTime;
+    private double startRotateTime;
+    private double startTranslateTime;
+    private double startStepTime;
+    private double startRedTime;
+    private double startPauseTime;
     // redMode: the block has landed and is about to lock
-    private boolean stepStarted, dropMode, lastKeyMode, redMode, dropped;
-    private int dropPos, cursorPos;
+    private boolean stepStarted;
+    private boolean dropMode;
+    private boolean lastKeyMode;
+    private boolean redMode;
+    private boolean dropped;
+    private int dropPos;
+    private int cursorPos;
 
     // Spark shown where a turn was blocked
     private double startSpark = -1;
     private Point sparkCell;
 
-    Game(Setup setup, int startLevel, RandomGenerator random, Consumer<Sound> sounds, double now) {
+    Game(final Setup setup, final int startLevel, final RandomGenerator random, final Consumer<Sound> sounds,
+            final double now) {
         this.setup = setup;
         this.pit = new Pit(setup.width(), setup.height(), setup.depth());
         this.random = random;
         this.sounds = sounds;
         this.now = now;
         this.level = Math.clamp(startLevel, 0, MAX_LEVEL);
-        this.stepTime = STEP_TIME_BASE * Math.pow(STEP_TIME_LEVEL_FACTOR, level);
+        this.stepTime = STEP_TIME_BASE * Math.pow(STEP_TIME_LEVEL_FACTOR, this.level);
         this.cubesPerLevel = (setup.width() + setup.height()) * 15;
-        int minDim = Math.min(setup.width(), setup.height());
-        for (PolyCube p : PolyCubes.ALL) {
-            if (setup.blockSet().contains(p) && p.maxDim() <= minDim) possible.add(p);
+        final var minDim = Math.min(setup.width(), setup.height());
+        for (final var p : PolyCubes.ALL) {
+            if (setup.blockSet().contains(p) && p.maxDim() <= minDim) {
+                this.possible.add(p);
+            }
         }
         newPiece();
     }
@@ -139,129 +172,139 @@ final class Game {
     // ------------------------------------------------------------------ state
 
     Setup setup() {
-        return setup;
+        return this.setup;
     }
 
     Pit pit() {
-        return pit;
+        return this.pit;
     }
 
     State state() {
-        return state;
+        return this.state;
     }
 
     int level() {
-        return level;
+        return this.level;
     }
 
     long score() {
-        return score;
+        return this.score;
     }
 
     int cubesPlayed() {
-        return cubesPlayed;
+        return this.cubesPlayed;
     }
 
     PolyCube piece() {
-        return piece;
+        return this.piece;
     }
 
     /// Block position (in cells), including the running move animation.
     double[] piecePosition() {
-        return new double[] {vx, vy, vz};
+        return new double[] {this.vx, this.vy, this.vz};
     }
 
     /// Block rotation including the running turn animation, row major 3x3.
     double[] pieceRotation() {
-        double[] animation = turn == null ? Rot.IDENTITY.toDouble() : turn.partial(turnAngle);
-        return Rot.multiply(animation, matRot.toDouble());
+        final var animation = this.turn == null ? Rot.IDENTITY.toDouble() : this.turn.partial(this.turnAngle);
+        return Rot.multiply(animation, this.matRot.toDouble());
     }
 
     /// The pit cells the block occupies, once a running turn has finished.
     List<Point> pieceCells() {
-        return cubes(newMatRot, pos);
+        return cubes(this.newMatRot, this.pos);
     }
 
     /// Spark progress 0..1, or a negative value if no spark is shown.
     double sparkProgress() {
-        return startSpark < 0 ? -1 : (now - startSpark) / SPARK_TIME;
+        return this.startSpark < 0 ? -1 : (this.now - this.startSpark) / SPARK_TIME;
     }
 
     Point sparkCell() {
-        return sparkCell;
+        return this.sparkCell;
     }
 
     // ---------------------------------------------------------------- control
 
-    void press(Action action) {
-        pending.add(action);
+    void press(final Action action) {
+        this.pending.add(action);
     }
 
     /// Ends the game immediately (Esc).
     void abort() {
-        if (state != State.OVER) {
-            state = State.OVER;
-            sounds.accept(Sound.GAME_OVER);
+        if (this.state != State.OVER) {
+            this.state = State.OVER;
+            this.sounds.accept(Sound.GAME_OVER);
         }
     }
 
-    void update(double time) {
-        now = time;
+    void update(final double time) {
+        this.now = time;
         handleKeys();
-        if (state != State.PLAYING) return;
+        if (this.state != State.PLAYING) {
+            return;
+        }
         animateTurn();
         animateMove();
-        if (dropMode) animateDrop();
-        if (!redMode) gravityStep();
-        if (startSpark >= 0 && now - startSpark >= SPARK_TIME) startSpark = -1;
+        if (this.dropMode) {
+            animateDrop();
+        }
+        if (!this.redMode) {
+            gravityStep();
+        }
+        if (this.startSpark >= 0 && this.now - this.startSpark >= SPARK_TIME) {
+            this.startSpark = -1;
+        }
 
         // End of move: the block becomes part of the pit
-        if (redMode && now - startRedTime > LOCK_TIME) {
+        if (this.redMode && this.now - this.startRedTime > LOCK_TIME) {
             lockPiece();
             newPiece();
         }
     }
 
     private void animateTurn() {
-        turnAngle = 0;
-        if (turn == null) return;
-        double f = (now - startRotateTime) / ANIMATION_TIME;
+        this.turnAngle = 0;
+        if (this.turn == null) {
+            return;
+        }
+        final var f = (this.now - this.startRotateTime) / ANIMATION_TIME;
         if (f > 1) {
-            matRot = newMatRot;
-            turn = null;
-        } else if (!turnBlocked) {
-            turnAngle = Math.PI / 2 * f;
+            this.matRot = this.newMatRot;
+            this.turn = null;
+        } else if (!this.turnBlocked) {
+            this.turnAngle = Math.PI / 2 * f;
         } else {
             // Swing a bit and come back
-            turnAngle = Math.PI / 5 * Math.sin(f * Math.PI);
+            this.turnAngle = Math.PI / 5 * Math.sin(f * Math.PI);
         }
     }
 
     private void animateMove() {
-        double f = (now - startTranslateTime) / ANIMATION_TIME;
+        final var f = (this.now - this.startTranslateTime) / ANIMATION_TIME;
         if (f > 1) {
-            vx = pos.x();
-            vy = pos.y();
-            vz = pos.z();
+            this.vx = this.pos.x();
+            this.vy = this.pos.y();
+            this.vz = this.pos.z();
         } else {
             showBetween(f);
         }
     }
 
     private void animateDrop() {
-        double f = (now - startTranslateTime) / DROP_TIME;
-        startStepTime = now;
-        stepStarted = true;
+        final var f = (this.now - this.startTranslateTime) / DROP_TIME;
+        this.startStepTime = this.now;
+        this.stepStarted = true;
         if (f > 1) {
-            vz = pos.z();
-            dropMode = false;
-            if (!lastKeyMode) {
-                redMode = true;
-                startRedTime = now;
+            this.vz = this.pos.z();
+            this.dropMode = false;
+            if (!this.lastKeyMode) {
+                this.redMode = true;
+                this.startRedTime = this.now;
             } else {
                 // A move or turn was requested during the drop: leave 100 ms for it
-                startStepTime = now - stepTime + 0.1;
-                lastKeyMode = false;
+                this.startStepTime = this.now - this.stepTime + 0.1;
+                this.lastKeyMode = false;
             }
         } else {
             showBetween(f);
@@ -269,108 +312,134 @@ final class Game {
     }
 
     private void gravityStep() {
-        if (!stepStarted) {
-            startStepTime = now;
-            stepStarted = true;
-        } else if (now - startStepTime > stepTime) {
-            startStepTime = now;
-            cursorPos++;
-            dropPos--;
+        if (!this.stepStarted) {
+            this.startStepTime = this.now;
+            this.stepStarted = true;
+        } else if (this.now - this.startStepTime > this.stepTime) {
+            this.startStepTime = this.now;
+            this.cursorPos++;
+            this.dropPos--;
             if (isAboveCursor()) {
-                if (!overlaps(newMatRot, pos.plus(0, 0, 1))) {
-                    moveTo(pos.plus(0, 0, 1));
+                if (!overlaps(this.newMatRot, this.pos.plus(0, 0, 1))) {
+                    moveTo(this.pos.plus(0, 0, 1));
                 } else {
-                    redMode = true;
-                    startRedTime = now;
+                    this.redMode = true;
+                    this.startRedTime = this.now;
                 }
             }
         }
     }
 
     private void handleKeys() {
-        if (pending.remove(Action.PAUSE)) togglePause();
-        if (state == State.OVER) {
-            pending.clear();
+        if (this.pending.remove(Action.PAUSE)) {
+            togglePause();
+        }
+        if (this.state == State.OVER) {
+            this.pending.clear();
             return;
         }
-        for (Action a : Action.values()) {
-            if (a.isMove()) consume(a, () -> translate(a.dx, a.dy));
+        for (final var a : Action.values()) {
+            if (a.isMove()) {
+                consume(a, () -> translate(a.dx(), a.dy()));
+            }
         }
-        if (pending.remove(Action.DROP)) drop();
-        for (Action a : Action.values()) {
-            if (a.turn != null) consume(a, () -> rotate(a.turn));
+        if (this.pending.remove(Action.DROP)) {
+            drop();
+        }
+        for (final var a : Action.values()) {
+            if (a.turn() != null) {
+                consume(a, () -> rotate(a.turn()));
+            }
         }
     }
 
     private void togglePause() {
-        if (state == State.PLAYING) {
-            state = State.PAUSED;
-            startPauseTime = now;
-        } else if (state == State.PAUSED) {
-            state = State.PLAYING;
-            double d = now - startPauseTime;
-            startRotateTime += d;
-            startTranslateTime += d;
-            startRedTime += d;
-            startStepTime += d;
-            if (startSpark >= 0) startSpark += d;
+        if (this.state == State.PLAYING) {
+            this.state = State.PAUSED;
+            this.startPauseTime = this.now;
+        } else if (this.state == State.PAUSED) {
+            this.state = State.PLAYING;
+            final var d = this.now - this.startPauseTime;
+            this.startRotateTime += d;
+            this.startTranslateTime += d;
+            this.startRedTime += d;
+            this.startStepTime += d;
+            if (this.startSpark >= 0) {
+                this.startSpark += d;
+            }
         }
     }
 
     /// Runs the handler of a pending action and keeps the action pending if it returns false.
-    private void consume(Action action, BooleanSupplier handler) {
-        if (pending.contains(action) && handler.getAsBoolean()) pending.remove(action);
+    private void consume(final Action action, final BooleanSupplier handler) {
+        if (this.pending.contains(action) && handler.getAsBoolean()) {
+            this.pending.remove(action);
+        }
     }
 
-    private boolean translate(int dx, int dy) {
-        if (state != State.PLAYING) return true;
-        if (dropMode || redMode) {
-            if (dropMode) lastKeyMode = true;
+    private boolean translate(final int dx, final int dy) {
+        if (this.state != State.PLAYING) {
+            return true;
+        }
+        if (this.dropMode || this.redMode) {
+            if (this.dropMode) {
+                this.lastKeyMode = true;
+            }
             return false;
         }
         // A blocked diagonal move slides along the wall
-        boolean diagonal = dx != 0 && dy != 0;
-        for (Point to : List.of(pos.plus(dx, dy, 0), pos.plus(dx, 0, 0), pos.plus(0, dy, 0))) {
-            if (!overlaps(newMatRot, to)) {
+        final var diagonal = dx != 0 && dy != 0;
+        for (final var to : List.of(this.pos.plus(dx, dy, 0), this.pos.plus(dx, 0, 0), this.pos.plus(0, dy, 0))) {
+            if (!overlaps(this.newMatRot, to)) {
                 moveTo(to);
                 break;
             }
-            if (!diagonal) break;
+            if (!diagonal) {
+                break;
+            }
         }
         return true;
     }
 
     private void drop() {
-        if (state != State.PLAYING || dropMode || redMode || lastKeyMode) return;
-        dropMode = true;
-        dropped = true;
-        Point to = pos;
-        while (!overlaps(newMatRot, to.plus(0, 0, 1))) to = to.plus(0, 0, 1);
-        cursorPos = bottom(to);
+        if (this.state != State.PLAYING || this.dropMode || this.redMode || this.lastKeyMode) {
+            return;
+        }
+        this.dropMode = true;
+        this.dropped = true;
+        var to = this.pos;
+        while (!overlaps(this.newMatRot, to.plus(0, 0, 1))) {
+            to = to.plus(0, 0, 1);
+        }
+        this.cursorPos = bottom(to);
         moveTo(to);
     }
 
-    private boolean rotate(Rot quarter) {
-        if (state != State.PLAYING) return true;
-        if ((turn != null && !turnBlocked) || dropMode || redMode) {
-            if (dropMode) lastKeyMode = true;
+    private boolean rotate(final Rot quarter) {
+        if (this.state != State.PLAYING) {
+            return true;
+        }
+        if ((this.turn != null && !this.turnBlocked) || this.dropMode || this.redMode) {
+            if (this.dropMode) {
+                this.lastKeyMode = true;
+            }
             return false;
         }
-        turn = quarter;
-        turnBlocked = false;
-        startRotateTime = now;
-        newMatRot = quarter.times(matRot);
+        this.turn = quarter;
+        this.turnBlocked = false;
+        this.startRotateTime = this.now;
+        this.newMatRot = quarter.times(this.matRot);
 
-        Overlap o = overlap(newMatRot, pos);
+        final var o = overlap(this.newMatRot, this.pos);
         if (o.blocked) {
             // Try to combine the turn with a move back into the pit
-            Point kicked = pos.plus(o.back);
-            if (overlaps(newMatRot, kicked)) {
-                turnBlocked = true;
-                newMatRot = matRot;
-                startSpark = now;
-                sparkCell = o.cell;
-                sounds.accept(Sound.HIT);
+            final var kicked = this.pos.plus(o.back);
+            if (overlaps(this.newMatRot, kicked)) {
+                this.turnBlocked = true;
+                this.newMatRot = this.matRot;
+                this.startSpark = this.now;
+                this.sparkCell = o.cell;
+                this.sounds.accept(Sound.HIT);
             } else {
                 moveTo(kicked);
             }
@@ -379,43 +448,48 @@ final class Game {
     }
 
     /// Sets the logical position and starts the animation towards it.
-    private void moveTo(Point to) {
-        pos = to;
-        startTranslateTime = now;
-        orgX = vx;
-        orgY = vy;
-        orgZ = vz;
-        transX = pos.x() - vx;
-        transY = pos.y() - vy;
-        transZ = pos.z() - vz;
+    private void moveTo(final Point to) {
+        this.pos = to;
+        this.startTranslateTime = this.now;
+        this.orgX = this.vx;
+        this.orgY = this.vy;
+        this.orgZ = this.vz;
+        this.transX = this.pos.x() - this.vx;
+        this.transY = this.pos.y() - this.vy;
+        this.transZ = this.pos.z() - this.vz;
     }
 
-    private void showBetween(double f) {
-        vx = orgX + transX * f;
-        vy = orgY + transY * f;
-        vz = orgZ + transZ * f;
+    private void showBetween(final double f) {
+        this.vx = this.orgX + this.transX * f;
+        this.vy = this.orgY + this.transY * f;
+        this.vz = this.orgZ + this.transZ * f;
     }
 
     /// True when every cube of the block is above the gravity cursor.
     private boolean isAboveCursor() {
-        return pieceCells().stream().allMatch(c -> c.z() < cursorPos);
+        return pieceCells().stream().allMatch(c -> c.z() < this.cursorPos);
     }
 
-    private int bottom(Point at) {
-        return cubes(newMatRot, at).stream().mapToInt(Point::z).max().orElse(0);
+    private int bottom(final Point at) {
+        return cubes(this.newMatRot, at).stream().mapToInt(Point::z).max().orElse(0);
     }
 
     private void lockPiece() {
-        for (Point c : pieceCells()) pit.set(c, true);
-        int layers = pit.removeFullLayers();
-        boolean pitEmpty = pit.isEmpty();
-        if (layers > 0) sounds.accept(pitEmpty ? Sound.EMPTY_PIT : Sound.LAYER);
-        score += score(setup, level, piece, dropped ? Math.max(0, dropPos) : 0, layers, pitEmpty);
-        cubesPlayed += piece.size();
-        if (level < MAX_LEVEL && cubesPlayed >= cubesPerLevel * (level + 1)) {
-            level++;
-            stepTime *= STEP_TIME_LEVEL_FACTOR;
-            sounds.accept(Sound.LEVEL_UP);
+        for (final var c : pieceCells()) {
+            this.pit.set(c, true);
+        }
+        final var layers = this.pit.removeFullLayers();
+        final var pitEmpty = this.pit.isEmpty();
+        if (layers > 0) {
+            this.sounds.accept(pitEmpty ? Sound.EMPTY_PIT : Sound.LAYER);
+        }
+        this.score += score(this.setup, this.level, this.piece, this.dropped ? Math.max(0, this.dropPos) : 0, layers,
+                pitEmpty);
+        this.cubesPlayed += this.piece.size();
+        if (this.level < MAX_LEVEL && this.cubesPlayed >= this.cubesPerLevel * (this.level + 1)) {
+            this.level++;
+            this.stepTime *= STEP_TIME_LEVEL_FACTOR;
+            this.sounds.accept(Sound.LEVEL_UP);
         }
     }
 
@@ -425,36 +499,43 @@ final class Game {
     ///                 so the earlier the drop, the higher; 0 for a block that was not dropped
     /// @param layers   number of layers the block completed
     /// @param pitEmpty whether the pit is empty afterwards (counts like two more layers)
-    static int score(Setup setup, int level, PolyCube piece, int dropPos, int layers, boolean pitEmpty) {
-        double fPos = (double) dropPos / (setup.depth() - 1);
-        double pScore = (piece.lowScore() + (piece.highScore() - piece.lowScore()) * fPos)
+    static int score(final Setup setup, final int level, final PolyCube piece, final int dropPos, final int layers,
+            final boolean pitEmpty) {
+        final var fPos = (double) dropPos / (setup.depth() - 1);
+        final var pScore = (piece.lowScore() + (piece.highScore() - piece.lowScore()) * fPos)
                 * PIECE_LEVEL_FACTOR[level];
-        double layerBase = setup.blockSet().lineBase * LAYER_LEVEL_FACTOR[level];
-        double lineScore = layerBase * LAYER_COUNT_FACTOR[Math.min(layers, 5)];
-        double pitScore = pitEmpty ? layerBase * LAYER_COUNT_FACTOR[2] : 0;
-        int total = (int) Math.floor((lineScore + pScore + pitScore) * DEPTH_FACTOR[setup.depth()] + 0.5);
+        final var layerBase = setup.blockSet().lineBase() * LAYER_LEVEL_FACTOR[level];
+        final var lineScore = layerBase * LAYER_COUNT_FACTOR[Math.min(layers, 5)];
+        final var pitScore = pitEmpty ? layerBase * LAYER_COUNT_FACTOR[2] : 0;
+        final var total = (int) Math.floor((lineScore + pScore + pitScore) * DEPTH_FACTOR[setup.depth()] + 0.5);
         return Math.max(1, total);
     }
 
     private void newPiece() {
-        matRot = newMatRot = Rot.IDENTITY;
-        pending.clear();
-        startRotateTime = startTranslateTime = 0;
-        turn = null;
-        turnAngle = 0;
-        dropMode = lastKeyMode = redMode = dropped = false;
-        stepStarted = false;
-        dropPos = pit.depth() - 1;
-        cursorPos = 0;
+        this.matRot = Rot.IDENTITY;
+        this.newMatRot = Rot.IDENTITY;
+        this.pending.clear();
+        this.startRotateTime = 0;
+        this.startTranslateTime = 0;
+        this.turn = null;
+        this.turnAngle = 0;
+        this.dropMode = false;
+        this.lastKeyMode = false;
+        this.redMode = false;
+        this.dropped = false;
+        this.stepStarted = false;
+        this.dropPos = this.pit.depth() - 1;
+        this.cursorPos = 0;
 
-        piece = possible.get(random.nextInt(possible.size()));
+        this.piece = this.possible.get(this.random.nextInt(this.possible.size()));
         // New blocks appear in the bottom left corner
-        pos = new Point(pit.width() - piece.width(), 0, 0);
-        vx = pos.x();
-        vy = vz = 0;
-        if (overlaps(newMatRot, pos)) {
-            state = State.OVER;
-            sounds.accept(Sound.GAME_OVER);
+        this.pos = new Point(this.pit.width() - this.piece.width(), 0, 0);
+        this.vx = this.pos.x();
+        this.vy = 0;
+        this.vz = 0;
+        if (overlaps(this.newMatRot, this.pos)) {
+            this.state = State.OVER;
+            this.sounds.accept(Sound.GAME_OVER);
         }
     }
 
@@ -465,20 +546,22 @@ final class Game {
     private record Overlap(boolean blocked, Point back, Point cell) {
     }
 
-    private boolean overlaps(Rot rot, Point at) {
+    private boolean overlaps(final Rot rot, final Point at) {
         return overlap(rot, at).blocked;
     }
 
-    private Overlap overlap(Rot rot, Point at) {
-        boolean blocked = false;
+    private Overlap overlap(final Rot rot, final Point at) {
+        var blocked = false;
         Point cell = null;
-        int bx = 0, by = 0, bz = 0;
-        for (Point c : cubes(rot, at)) {
-            if (pit.blocked(c)) {
+        var bx = 0;
+        var by = 0;
+        var bz = 0;
+        for (final var c : cubes(rot, at)) {
+            if (this.pit.blocked(c)) {
                 blocked = true;
                 cell = c;
             }
-            Point o = pit.outOfBounds(c);
+            final var o = this.pit.outOfBounds(c);
             bx = larger(bx, o.x());
             by = larger(by, o.y());
             bz = larger(bz, o.z());
@@ -486,12 +569,12 @@ final class Game {
         return new Overlap(blocked, new Point(bx, by, bz), cell);
     }
 
-    private static int larger(int a, int b) {
+    private static int larger(final int a, final int b) {
         return Math.abs(b) > Math.abs(a) ? b : a;
     }
 
     /// Pit cells occupied by the current block with the given rotation and offset.
-    List<Point> cubes(Rot rot, Point at) {
-        return piece.cubes().stream().map(c -> piece.rotateCell(rot, c).plus(at)).toList();
+    List<Point> cubes(final Rot rot, final Point at) {
+        return this.piece.cubes().stream().map(c -> this.piece.rotateCell(rot, c).plus(at)).toList();
     }
 }

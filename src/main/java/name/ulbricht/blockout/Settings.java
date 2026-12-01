@@ -1,56 +1,69 @@
 package name.ulbricht.blockout;
 
-import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Properties;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 
-/// Last used setup, starting level and sound switch.
+/// Last used setup, starting level and sound switch, stored in a preferences node.
 ///
-/// The file uses the original's terms: `pit.length` is the horizontal extent
+/// The keys use the original's terms: `pit.length` is the horizontal extent
 /// ([Setup#width]) and `pit.width` the vertical one ([Setup#height]).
 final class Settings {
 
-    private final Path file;
-    Setup setup = Setup.FLAT_FUN;
-    int startLevel;
-    boolean sound = true;
+    private final Preferences node;
+    private Setup setup = Setup.FLAT_FUN;
+    private int startLevel;
+    private boolean sound = true;
 
-    Settings(Path file) {
-        this.file = file;
-        if (!Files.exists(file)) return;
-        Properties p = new Properties();
-        try (Reader r = Files.newBufferedReader(file)) {
-            p.load(r);
-            setup = new Setup(
-                    Integer.parseInt(p.getProperty("pit.length", "5")),
-                    Integer.parseInt(p.getProperty("pit.width", "5")),
-                    Integer.parseInt(p.getProperty("pit.depth", "12")),
-                    BlockSet.valueOf(p.getProperty("blockset", "FLAT")));
-            startLevel = Math.clamp(Integer.parseInt(p.getProperty("level", "0")), 0, Game.MAX_LEVEL);
-            sound = Boolean.parseBoolean(p.getProperty("sound", "true"));
-        } catch (IOException | IllegalArgumentException e) {
-            System.err.println("Cannot read settings " + file + ": " + e);
+    Settings(final Preferences node) {
+        this.node = node;
+        try {
+            this.setup = new Setup(
+                    node.getInt("pit.length", Setup.FLAT_FUN.width()),
+                    node.getInt("pit.width", Setup.FLAT_FUN.height()),
+                    node.getInt("pit.depth", Setup.FLAT_FUN.depth()),
+                    BlockSet.valueOf(node.get("blockset", Setup.FLAT_FUN.blockSet().name())));
+        } catch (final IllegalArgumentException e) {
+            System.err.println("Cannot read settings " + node.absolutePath() + ": " + e);
         }
+        this.startLevel = Math.clamp(node.getInt("level", 0), 0, Game.MAX_LEVEL);
+        this.sound = node.getBoolean("sound", true);
+    }
+
+    Setup setup() {
+        return this.setup;
+    }
+
+    void setSetup(final Setup setup) {
+        this.setup = setup;
+    }
+
+    int startLevel() {
+        return this.startLevel;
+    }
+
+    void setStartLevel(final int startLevel) {
+        this.startLevel = startLevel;
+    }
+
+    boolean sound() {
+        return this.sound;
+    }
+
+    void setSound(final boolean sound) {
+        this.sound = sound;
     }
 
     void save() {
-        Properties p = new Properties();
-        p.setProperty("pit.length", Integer.toString(setup.width()));
-        p.setProperty("pit.width", Integer.toString(setup.height()));
-        p.setProperty("pit.depth", Integer.toString(setup.depth()));
-        p.setProperty("blockset", setup.blockSet().name());
-        p.setProperty("level", Integer.toString(startLevel));
-        p.setProperty("sound", Boolean.toString(sound));
+        this.node.putInt("pit.length", this.setup.width());
+        this.node.putInt("pit.width", this.setup.height());
+        this.node.putInt("pit.depth", this.setup.depth());
+        this.node.put("blockset", this.setup.blockSet().name());
+        this.node.putInt("level", this.startLevel);
+        this.node.putBoolean("sound", this.sound);
         try {
-            Files.createDirectories(file.getParent());
-            try (Writer w = Files.newBufferedWriter(file)) {
-                p.store(w, "Blockout");
-            }
-        } catch (IOException e) {
-            System.err.println("Cannot write settings " + file + ": " + e);
+            this.node.flush();
+        } catch (final BackingStoreException e) {
+            System.err.println("Cannot write settings " + this.node.absolutePath() + ": " + e);
         }
     }
 }

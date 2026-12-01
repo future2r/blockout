@@ -22,7 +22,7 @@ record PolyCube(List<Point> cubes, int highScore, int lowScore, boolean flat, bo
     }
 
     int size() {
-        return cubes.size();
+        return this.cubes.size();
     }
 
     int width() {
@@ -47,19 +47,21 @@ record PolyCube(List<Point> cubes, int highScore, int lowScore, boolean flat, bo
     }
 
     /// The cell that `cell` moves to when the block is turned by `rot` around its center.
-    Point rotateCell(Rot rot, Point cell) {
+    Point rotateCell(final Rot rot, final Point cell) {
         // Cell middles relative to the center, doubled to stay integer
-        Point c = center();
-        Point r = rot.apply(new Point(2 * (cell.x() - c.x()) + 1, 2 * (cell.y() - c.y()) + 1,
+        final var c = center();
+        final var r = rot.apply(new Point(2 * (cell.x() - c.x()) + 1, 2 * (cell.y() - c.y()) + 1,
                 2 * (cell.z() - c.z()) + 1));
         return c.plus((r.x() - 1) / 2, (r.y() - 1) / 2, (r.z() - 1) / 2);
     }
 
     /// The position of the lattice point `p` when the block is turned by the row major matrix
     /// `r` around its center.
-    double[] rotateVertex(double[] r, Point p) {
-        Point c = center();
-        double dx = p.x() - c.x(), dy = p.y() - c.y(), dz = p.z() - c.z();
+    double[] rotateVertex(final double[] r, final Point p) {
+        final var c = center();
+        final double dx = p.x() - c.x();
+        final double dy = p.y() - c.y();
+        final double dz = p.z() - c.z();
         return new double[] {
             r[0] * dx + r[1] * dy + r[2] * dz + c.x(),
             r[3] * dx + r[4] * dy + r[5] * dz + c.y(),
@@ -67,9 +69,11 @@ record PolyCube(List<Point> cubes, int highScore, int lowScore, boolean flat, bo
         };
     }
 
-    private int extent(int axis) {
-        int max = 0;
-        for (Point c : cubes) max = Math.max(max, c.get(axis));
+    private int extent(final int axis) {
+        var max = 0;
+        for (final var c : this.cubes) {
+            max = Math.max(max, c.get(axis));
+        }
         return max + 1;
     }
 
@@ -80,19 +84,20 @@ record PolyCube(List<Point> cubes, int highScore, int lowScore, boolean flat, bo
     /// Visible wireframe edges. An edge is drawn when the faces meeting there are not
     /// coplanar, so the seams between cubes on a flat side stay invisible.
     List<Edge> edges() {
-        List<Edge> edges = new ArrayList<>();
-        int[] dim = {width(), height(), depth()};
-        for (int axis = 0; axis < 3; axis++) {
-            int u = (axis + 1) % 3, v = (axis + 2) % 3;
-            for (int a = 0; a < dim[axis]; a++) {
-                for (int i = 0; i <= dim[u]; i++) {
-                    for (int j = 0; j <= dim[v]; j++) {
+        final var edges = new ArrayList<Edge>();
+        final int[] dim = {width(), height(), depth()};
+        for (var axis = 0; axis < 3; axis++) {
+            final var u = (axis + 1) % 3;
+            final var v = (axis + 2) % 3;
+            for (var a = 0; a < dim[axis]; a++) {
+                for (var i = 0; i <= dim[u]; i++) {
+                    for (var j = 0; j <= dim[v]; j++) {
                         // The four cells around the edge
-                        boolean c00 = has(axis, a, u, i - 1, v, j - 1);
-                        boolean c10 = has(axis, a, u, i, v, j - 1);
-                        boolean c01 = has(axis, a, u, i - 1, v, j);
-                        boolean c11 = has(axis, a, u, i, v, j);
-                        int n = (c00 ? 1 : 0) + (c10 ? 1 : 0) + (c01 ? 1 : 0) + (c11 ? 1 : 0);
+                        final var c00 = has(axis, a, u, i - 1, v, j - 1);
+                        final var c10 = has(axis, a, u, i, v, j - 1);
+                        final var c01 = has(axis, a, u, i - 1, v, j);
+                        final var c11 = has(axis, a, u, i, v, j);
+                        final var n = (c00 ? 1 : 0) + (c10 ? 1 : 0) + (c01 ? 1 : 0) + (c11 ? 1 : 0);
                         if (n == 1 || n == 3 || (n == 2 && c00 == c11)) {
                             edges.add(new Edge(point(axis, a, u, i, v, j), point(axis, a + 1, u, i, v, j)));
                         }
@@ -103,12 +108,12 @@ record PolyCube(List<Point> cubes, int highScore, int lowScore, boolean flat, bo
         return edges;
     }
 
-    private boolean has(int axis, int a, int u, int i, int v, int j) {
-        return cubes.contains(point(axis, a, u, i, v, j));
+    private boolean has(final int axis, final int a, final int u, final int i, final int v, final int j) {
+        return this.cubes.contains(point(axis, a, u, i, v, j));
     }
 
-    private static Point point(int axis, int a, int u, int i, int v, int j) {
-        int[] c = new int[3];
+    private static Point point(final int axis, final int a, final int u, final int i, final int v, final int j) {
+        final var c = new int[3];
         c[axis] = a;
         c[u] = i;
         c[v] = j;

@@ -21,11 +21,13 @@ class GameTest {
 
     /// All rotations reachable with quarter turns.
     private static Set<Rot> orientations() {
-        Set<Rot> seen = new HashSet<>();
-        List<Rot> todo = new ArrayList<>(List.of(Rot.IDENTITY));
+        final var seen = new HashSet<Rot>();
+        final var todo = new ArrayList<Rot>(List.of(Rot.IDENTITY));
         while (!todo.isEmpty()) {
-            Rot r = todo.removeLast();
-            if (seen.add(r)) QUARTER_TURNS.forEach(t -> todo.add(t.times(r)));
+            final var r = todo.removeLast();
+            if (seen.add(r)) {
+                QUARTER_TURNS.forEach(t -> todo.add(t.times(r)));
+            }
         }
         return seen;
     }
@@ -45,27 +47,27 @@ class GameTest {
     @Test
     void layerScoreMatchesOriginalTable() {
         // Line score part only: subtract the block score
-        int block = Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 0, false);
+        final var block = Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 0, false);
         assertEquals(63, Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 1, false) - block, 1);
         assertEquals(232, Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 2, false) - block, 1);
         assertEquals(508, Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 3, false) - block, 1);
-        int block10 = Game.score(Setup.FLAT_FUN, 10, SINGLE, 0, 0, false);
+        final var block10 = Game.score(Setup.FLAT_FUN, 10, SINGLE, 0, 0, false);
         assertEquals(736, Game.score(Setup.FLAT_FUN, 10, SINGLE, 0, 1, false) - block10, 1);
     }
 
     @Test
     void allQuarterTurnsOfEveryBlockAreCongruent() {
-        Set<Rot> all = orientations();
+        final var all = orientations();
         assertEquals(24, all.size());
-        Game game = new Game(Setup.OUT_OF_CONTROL, 0, new Random(1), _ -> { }, 0);
-        for (Rot r : all) {
+        final var game = new Game(Setup.OUT_OF_CONTROL, 0, new Random(1), _ -> { }, 0);
+        for (final var r : all) {
             assertEquals(game.piece().size(), new HashSet<>(game.cubes(r, Point.ZERO)).size(), r.toString());
         }
     }
 
     @Test
     void turnAnimationEndsOnTheQuarterTurn() {
-        for (Rot t : QUARTER_TURNS) {
+        for (final var t : QUARTER_TURNS) {
             assertArrayEquals(t.toDouble(), t.partial(Math.PI / 2), 1e-12, t.toString());
             assertArrayEquals(Rot.IDENTITY.toDouble(), t.partial(0), 1e-12, t.toString());
         }
@@ -74,24 +76,25 @@ class GameTest {
     @Test
     void drawnBlockCoversTheCellsItOccupies() {
         // The wireframe must enclose exactly the cells used for collisions, in every orientation
-        Set<Rot> all = orientations();
-        for (PolyCube piece : PolyCubes.ALL) {
-            Game game = gameWith(piece);
-            for (Rot rot : all) {
-                double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
-                for (PolyCube.Edge e : piece.edges()) {
-                    for (Point p : List.of(e.from(), e.to())) {
-                        double[] v = piece.rotateVertex(rot.toDouble(), p);
-                        for (int i = 0; i < 3; i++) {
+        final var all = orientations();
+        for (final var piece : PolyCubes.ALL) {
+            final var game = gameWith(piece);
+            for (final var rot : all) {
+                final double[] lo = {1e9, 1e9, 1e9};
+                final double[] hi = {-1e9, -1e9, -1e9};
+                for (final var e : piece.edges()) {
+                    for (final var p : List.of(e.from(), e.to())) {
+                        final var v = piece.rotateVertex(rot.toDouble(), p);
+                        for (var i = 0; i < 3; i++) {
                             lo[i] = Math.min(lo[i], v[i]);
                             hi[i] = Math.max(hi[i], v[i]);
                         }
                     }
                 }
-                List<Point> cells = game.cubes(rot, Point.ZERO);
-                for (int i = 0; i < 3; i++) {
-                    int axis = i;
-                    String what = "piece " + PolyCubes.ALL.indexOf(piece) + " " + rot + " axis " + axis;
+                final var cells = game.cubes(rot, Point.ZERO);
+                for (var i = 0; i < 3; i++) {
+                    final var axis = i;
+                    final var what = "piece " + PolyCubes.ALL.indexOf(piece) + " " + rot + " axis " + axis;
                     assertEquals(cells.stream().mapToInt(c -> c.get(axis)).min().orElseThrow(), lo[i], 1e-9, what);
                     assertEquals(cells.stream().mapToInt(c -> c.get(axis) + 1).max().orElseThrow(), hi[i], 1e-9, what);
                 }
@@ -100,17 +103,23 @@ class GameTest {
     }
 
     /// A game whose current block is `piece`.
-    private static Game gameWith(PolyCube piece) {
+    private static Game gameWith(final PolyCube piece) {
         for (long seed = 0; ; seed++) {
-            Game game = new Game(Setup.OUT_OF_CONTROL, 0, new Random(seed), _ -> { }, 0);
-            if (game.piece().equals(piece)) return game;
+            final var game = new Game(Setup.OUT_OF_CONTROL, 0, new Random(seed), _ -> { }, 0);
+            if (game.piece().equals(piece)) {
+                return game;
+            }
         }
     }
 
     @Test
     void fullLayerIsRemovedAndUpperLayersFall() {
-        Pit pit = new Pit(3, 3, 6);
-        for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) pit.set(new Point(x, y, 5), true);
+        final var pit = new Pit(3, 3, 6);
+        for (var x = 0; x < 3; x++) {
+            for (var y = 0; y < 3; y++) {
+                pit.set(new Point(x, y, 5), true);
+            }
+        }
         pit.set(new Point(1, 1, 4), true);
         assertEquals(1, pit.removeFullLayers());
         assertTrue(pit.filled(1, 1, 5));
@@ -121,12 +130,14 @@ class GameTest {
 
     @Test
     void droppedBlockLandsOnTheFloorAndScores() {
-        List<Game.Sound> sounds = new ArrayList<>();
-        Game game = new Game(Setup.FLAT_FUN, 0, new Random(3), sounds::add, 0);
-        PolyCube first = game.piece();
+        final var sounds = new ArrayList<Game.Sound>();
+        final var game = new Game(Setup.FLAT_FUN, 0, new Random(3), sounds::add, 0);
+        final var first = game.piece();
         game.update(0.01);
         game.press(Game.Action.DROP);
-        for (double t = 0.02; t < 1; t += 0.01) game.update(t);
+        for (var t = 0.02; t < 1; t += 0.01) {
+            game.update(t);
+        }
         assertEquals(first.size(), game.cubesPlayed());
         assertTrue(game.score() > 0);
         assertFalse(game.pit().layerEmpty(Setup.FLAT_FUN.depth() - 1));
@@ -135,8 +146,8 @@ class GameTest {
 
     @Test
     void gravityMovesBlockOneLayerPerStep() {
-        Game game = new Game(Setup.FLAT_FUN, 5, new Random(5), _ -> { }, 0);
-        double step = Game.STEP_TIME_BASE * Math.pow(Game.STEP_TIME_LEVEL_FACTOR, 5);
+        final var game = new Game(Setup.FLAT_FUN, 5, new Random(5), _ -> { }, 0);
+        final var step = Game.STEP_TIME_BASE * Math.pow(Game.STEP_TIME_LEVEL_FACTOR, 5);
         game.update(0.001);
         game.update(step + 0.01);
         game.update(step + 0.5 + Game.ANIMATION_TIME);
@@ -147,20 +158,22 @@ class GameTest {
     @Test
     void rotationsInTheCornerKeepTheBlockInsideThePit() {
         // New blocks start in a corner, so most turns need a kick back into the pit
-        Game game = new Game(Setup.MANIA_3D, 0, new Random(0), _ -> { }, 0);
-        Game.Action[] turns = {Game.Action.ROT_X, Game.Action.ROT_Y, Game.Action.ROT_Z, Game.Action.ROT_NY};
-        for (int i = 0; i < 12; i++) {
+        final var game = new Game(Setup.MANIA_3D, 0, new Random(0), _ -> { }, 0);
+        final Game.Action[] turns = {Game.Action.ROT_X, Game.Action.ROT_Y, Game.Action.ROT_Z, Game.Action.ROT_NY};
+        for (var i = 0; i < 12; i++) {
             game.press(turns[i % turns.length]);
             game.update(i * 0.2 + 0.01);
             game.update(i * 0.2 + 0.15);
-            for (Point c : game.pieceCells()) assertTrue(game.pit().inside(c), "turn " + i + ": " + c);
+            for (final var c : game.pieceCells()) {
+                assertTrue(game.pit().inside(c), "turn " + i + ": " + c);
+            }
         }
         assertEquals(Game.State.PLAYING, game.state());
     }
 
     @Test
     void edgesOfFlatSquareFormOnlyTheOutline() {
-        PolyCube square = PolyCubes.ALL.get(6);
+        final var square = PolyCubes.ALL.get(6);
         // 2x2x1 box: 4 vertical edges + 2 rings of 8 unit edges
         assertEquals(4 + 16, square.edges().size());
     }

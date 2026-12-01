@@ -7,13 +7,17 @@ enum BlockSet {
     EXTENDED(2886.25);
 
     /// Base score of one completed layer (measured from the original game).
-    final double lineBase;
+    private final double lineBase;
 
-    BlockSet(double lineBase) {
+    BlockSet(final double lineBase) {
         this.lineBase = lineBase;
     }
 
-    boolean contains(PolyCube p) {
+    double lineBase() {
+        return this.lineBase;
+    }
+
+    boolean contains(final PolyCube p) {
         return switch (this) {
             case FLAT -> p.flat();
             case BASIC -> p.basic();

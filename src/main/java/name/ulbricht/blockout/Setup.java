@@ -3,7 +3,7 @@ package name.ulbricht.blockout;
 /// Pit dimensions and block set.
 ///
 /// The original game calls the horizontal extent "length" and the vertical one "width"; the
-/// menu and the settings file keep those terms. In the code `width`, `height` and `depth` are
+/// menu and the settings keep those terms. In the code `width`, `height` and `depth` are
 /// the extents along x, y and z, as in [Pit] and [PolyCube].
 ///
 /// @param width    horizontal extent on screen (the original's "Pit Length")
@@ -12,8 +12,10 @@ package name.ulbricht.blockout;
 /// @param blockSet the blocks that may appear
 record Setup(int width, int height, int depth, BlockSet blockSet) {
 
-    static final int MIN_SIDE = 3, MAX_SIDE = 7;
-    static final int MIN_DEPTH = 6, MAX_DEPTH = 18;
+    static final int MIN_SIDE = 3;
+    static final int MAX_SIDE = 7;
+    static final int MIN_DEPTH = 6;
+    static final int MAX_DEPTH = 18;
 
     static final Setup FLAT_FUN = new Setup(5, 5, 12, BlockSet.FLAT);
     static final Setup MANIA_3D = new Setup(3, 3, 10, BlockSet.BASIC);
@@ -27,39 +29,45 @@ record Setup(int width, int height, int depth, BlockSet blockSet) {
 
     /// Unique id of this setup, used as key for the hall of fame.
     int id() {
-        return blockSet.ordinal() * 325 + (depth - MIN_DEPTH) * 25
-                + (width - MIN_SIDE) * 5 + (height - MIN_SIDE);
+        return this.blockSet.ordinal() * 325 + (this.depth - MIN_DEPTH) * 25
+                + (this.width - MIN_SIDE) * 5 + (this.height - MIN_SIDE);
     }
 
     String name() {
-        if (equals(FLAT_FUN)) return "Flat Fun";
-        if (equals(MANIA_3D)) return "3D Mania";
-        if (equals(OUT_OF_CONTROL)) return "Out of Control";
+        if (equals(FLAT_FUN)) {
+            return "Flat Fun";
+        }
+        if (equals(MANIA_3D)) {
+            return "3D Mania";
+        }
+        if (equals(OUT_OF_CONTROL)) {
+            return "Out of Control";
+        }
         return "Custom Setup";
     }
 
     /// Dimensions and block set, e.g. `5x5x12 FLAT`.
     String description() {
-        return width + "x" + height + "x" + depth + " " + blockSet;
+        return this.width + "x" + this.height + "x" + this.depth + " " + this.blockSet;
     }
 
     String dimensions() {
-        return width + "x" + height + "x" + depth;
+        return this.width + "x" + this.height + "x" + this.depth;
     }
 
-    Setup withWidth(int w) {
-        return new Setup(w, height, depth, blockSet);
+    Setup withWidth(final int w) {
+        return new Setup(w, this.height, this.depth, this.blockSet);
     }
 
-    Setup withHeight(int h) {
-        return new Setup(width, h, depth, blockSet);
+    Setup withHeight(final int h) {
+        return new Setup(this.width, h, this.depth, this.blockSet);
     }
 
-    Setup withDepth(int d) {
-        return new Setup(width, height, d, blockSet);
+    Setup withDepth(final int d) {
+        return new Setup(this.width, this.height, d, this.blockSet);
     }
 
-    Setup withBlockSet(BlockSet b) {
-        return new Setup(width, height, depth, b);
+    Setup withBlockSet(final BlockSet b) {
+        return new Setup(this.width, this.height, this.depth, b);
     }
 }
