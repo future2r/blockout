@@ -2,6 +2,8 @@
 
 Remake of the DOS game *Blockout* (California Dreams, 1989) with Java 27 and JavaFX 27.
 
+![Blockout: a block falling into the 5×5×12 pit, the layers below it filled in their colours](docs/screenshot.png)
+
 Game rules, block shapes, falling speed, scoring and rotation behaviour follow the original
 (factors taken from the measurements documented by BlockOut II by Jean-Luc Pons). The look is based
 on the DOS VGA version: EGA palette, green wireframe, layer colours from the bottom up
@@ -38,7 +40,8 @@ Maven itself is provided by the Maven Wrapper.
 
 On Windows use `mvnw.cmd` instead of `./mvnw`.
 
-Render scenes as PNG: `./mvnw test -Dtest=ScreenshotTest -Dshots=<directory>`.
+Render scenes as PNG: `./mvnw test -Dtest=ScreenshotTest -Dshots=<directory>`. The picture at the top of
+this file is generated the same way: `./mvnw test -Dtest=ScreenshotTest -Dscreenshot=docs/screenshot.png`.
 
 ## Controls
 
