@@ -12,7 +12,7 @@ final class Settings {
     private final Preferences node;
     private Setup setup = Setup.FLAT_FUN;
     private int startLevel;
-    private boolean sound = true;
+    private boolean sound;
 
     Settings(final Preferences node) {
         this.node = node;

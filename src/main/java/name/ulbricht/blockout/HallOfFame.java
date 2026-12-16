@@ -64,9 +64,7 @@ final class HallOfFame {
         }
         final var list = this.tables.computeIfAbsent(setup.id(), _ -> new ArrayList<>());
         list.add(rank, new Entry("", score, LocalDate.now().format(DATE)));
-        while (list.size() > SIZE) {
-            list.removeLast();
-        }
+        trim(list);
         return rank;
     }
 
@@ -77,27 +75,55 @@ final class HallOfFame {
         save(setup.id(), list);
     }
 
+    /// Reads all tables. Damaged keys and lines are skipped, so they do not affect the others.
     private void load() {
         try {
             for (final var key : this.node.keys()) {
-                final var list = new ArrayList<Entry>();
-                for (final var line : this.node.get(key, "").split("\n")) {
-                    final var f = line.split(";", 3);
-                    if (f.length == 3) {
-                        list.add(new Entry(f[2], Long.parseLong(f[0]), f[1]));
-                    }
+                try {
+                    this.tables.put(Integer.parseInt(key), parse(this.node.get(key, "")));
+                } catch (final NumberFormatException e) {
+                    reportUnreadable(e);
                 }
-                list.sort(Comparator.comparingLong(Entry::score).reversed());
-                this.tables.put(Integer.parseInt(key), list);
             }
-        } catch (final BackingStoreException | NumberFormatException e) {
-            System.err.println("Cannot read hall of fame " + this.node.absolutePath() + ": " + e);
+        } catch (final BackingStoreException e) {
+            reportUnreadable(e);
+        }
+    }
+
+    private List<Entry> parse(final String value) {
+        final var list = new ArrayList<Entry>();
+        for (final var line : value.split("\n")) {
+            final var f = line.split(";", 3);
+            if (f.length == 3) {
+                try {
+                    final var name = f[2].substring(0, Math.min(f[2].length(), NAME_LENGTH));
+                    final var score = Long.parseLong(f[0]);
+                    if (score > 0) {
+                        list.add(new Entry(name, score, f[1]));
+                    }
+                } catch (final NumberFormatException e) {
+                    reportUnreadable(e);
+                }
+            }
+        }
+        list.sort(Comparator.comparingLong(Entry::score).reversed());
+        trim(list);
+        return list;
+    }
+
+    private void reportUnreadable(final Exception e) {
+        System.err.println("Cannot read hall of fame " + this.node.absolutePath() + ": " + e);
+    }
+
+    private static void trim(final List<Entry> list) {
+        while (list.size() > SIZE) {
+            list.removeLast();
         }
     }
 
     private void save(final int id, final List<Entry> list) {
         this.node.put(Integer.toString(id), list.stream()
-                .map(e -> e.score() + ";" + e.date() + ";" + e.name().replace('\n', ' '))
+                .map(e -> e.score() + ";" + e.date() + ";" + e.name())
                 .collect(Collectors.joining("\n")));
         try {
             this.node.flush();

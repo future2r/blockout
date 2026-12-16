@@ -17,8 +17,8 @@ final class Game {
     enum State { PLAYING, PAUSED, OVER }
 
     /// Player commands. A move or turn that arrives during a drop waits until the drop has
-    /// ended. Commands still pending when the next block appears are discarded, and a drop
-    /// request that cannot run right away is ignored.
+    /// ended. Commands still pending when the game is paused or the next block appears are
+    /// discarded, and a drop request that cannot run right away is ignored.
     enum Action {
         // Moves, in the order they are handled
         UP(0, 1), DOWN(0, -1), LEFT(1, 0), RIGHT(-1, 0),
@@ -215,9 +215,10 @@ final class Game {
         return cubes(this.newMatRot, this.pos);
     }
 
-    /// Spark progress 0..1, or a negative value if no spark is shown.
+    /// Spark progress 0..1, or a negative value if no spark is shown. It stands still during a pause.
     double sparkProgress() {
-        return this.startSpark < 0 ? -1 : (this.now - this.startSpark) / SPARK_TIME;
+        final var time = this.state == State.PAUSED ? this.startPauseTime : this.now;
+        return this.startSpark < 0 ? -1 : (time - this.startSpark) / SPARK_TIME;
     }
 
     Point sparkCell() {
@@ -402,7 +403,7 @@ final class Game {
     }
 
     private void drop() {
-        if (this.state != State.PLAYING || this.dropMode || this.redMode || this.lastKeyMode) {
+        if (this.state != State.PLAYING || this.dropMode || this.redMode) {
             return;
         }
         this.dropMode = true;
@@ -495,8 +496,8 @@ final class Game {
 
     /// Score for one block.
     ///
-    /// @param dropPos  `depth - 1` minus the gravity steps taken before the block was dropped,
-    ///                 so the earlier the drop, the higher; 0 for a block that was not dropped
+    /// @param dropPos  `depth - 1` minus the gravity steps taken until the block locks, so the
+    ///                 earlier the drop, the higher; 0 for a block that was not dropped
     /// @param layers   number of layers the block completed
     /// @param pitEmpty whether the pit is empty afterwards (counts like two more layers)
     static int score(final Setup setup, final int level, final PolyCube piece, final int dropPos, final int layers,

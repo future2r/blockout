@@ -93,7 +93,7 @@ record Rot(int[] m) {
 
     @Override
     public boolean equals(final Object o) {
-        return o instanceof Rot(int[] other) && Arrays.equals(this.m, other);
+        return o instanceof Rot(final var other) && Arrays.equals(this.m, other);
     }
 
     @Override

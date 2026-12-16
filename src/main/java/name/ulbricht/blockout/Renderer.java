@@ -360,7 +360,7 @@ final class Renderer {
         infoBox("CUBES PLAYED", Integer.toString(cubes), 136, Ega.LIGHT_GREEN, NUMBER);
         infoBox("HIGH SCORE", Long.toString(highScore), 304, Ega.LIGHT_GREEN, NUMBER);
         infoBox("PIT", setup.dimensions(), 362, Ega.LIGHT_RED, NUMBER);
-        infoBox("BLOCK SET", setup.blockSet().name(), 420, Ega.BROWN.brighter(), MEDIUM);
+        infoBox("BLOCK SET", setup.blockSet().name(), 420, Ega.YELLOW, MEDIUM);
     }
 
     private void infoBox(final String label, final String value, final double y, final Color valueColor,

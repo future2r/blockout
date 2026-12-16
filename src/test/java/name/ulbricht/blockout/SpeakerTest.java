@@ -3,6 +3,9 @@ package name.ulbricht.blockout;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayDeque;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class SpeakerTest {
@@ -22,5 +25,14 @@ class SpeakerTest {
             }
             assertTrue(sound, effect + " is silent");
         }
+    }
+
+    @Test
+    void waitingEffectIsNotQueuedAgain() {
+        final var queue = new ArrayDeque<Speaker.Effect>();
+        Speaker.enqueue(queue, Speaker.Effect.MENU);
+        Speaker.enqueue(queue, Speaker.Effect.HIT);
+        Speaker.enqueue(queue, Speaker.Effect.MENU);
+        assertEquals(List.of(Speaker.Effect.MENU, Speaker.Effect.HIT), List.copyOf(queue));
     }
 }

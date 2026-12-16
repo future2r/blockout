@@ -7,8 +7,6 @@ package name.ulbricht.blockout;
 /// @param z grows into the pit
 record Point(int x, int y, int z) {
 
-    static final Point ZERO = new Point(0, 0, 0);
-
     /// The point with the given coordinates per axis (0 = x, 1 = y, 2 = z).
     static Point of(final int[] xyz) {
         return new Point(xyz[0], xyz[1], xyz[2]);

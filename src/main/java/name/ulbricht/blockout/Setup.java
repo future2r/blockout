@@ -48,7 +48,7 @@ record Setup(int width, int height, int depth, BlockSet blockSet) {
 
     /// Dimensions and block set, e.g. `5x5x12 FLAT`.
     String description() {
-        return this.width + "x" + this.height + "x" + this.depth + " " + this.blockSet;
+        return dimensions() + " " + this.blockSet;
     }
 
     String dimensions() {

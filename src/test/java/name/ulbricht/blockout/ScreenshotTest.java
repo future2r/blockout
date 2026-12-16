@@ -7,38 +7,32 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import javax.imageio.ImageIO;
 
-import javafx.application.Platform;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.transform.Transform;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /// Renders scenes into PNG files without opening a window:
 ///
-/// - `mvnw test -Dtest=ScreenshotTest -Dshots=<dir>`: a few scenes for visual checks.
-/// - `mvnw test -Dtest=ScreenshotTest -Dscreenshot=docs/screenshot.png`: the picture at the top of
-///   `README.md`.
+/// - `mvnw test -Dtest=ScreenshotTest "-Dshots=<dir>"`: a few scenes for visual checks.
+/// - `mvnw test -Dtest=ScreenshotTest "-Dscreenshot=docs/screenshot.png"`: the picture at the top
+///   of `README.md`.
 class ScreenshotTest {
 
     /// Layers the block of the README picture falls before the picture is taken.
-    private static final int FALL_LAYERS = 4;
-
-    private static boolean fxStarted;
+    private static final int FALL_LAYERS = 2;
 
     @Test
     @EnabledIfSystemProperty(named = "screenshot", matches = ".+")
     void renderReadmeScreenshot() throws Exception {
         final var file = Path.of(System.getProperty("screenshot")).toAbsolutePath();
         Files.createDirectories(file.getParent());
-        onFxThread(() -> shoot(file, r -> r.drawGame(runningGame(Setup.FLAT_FUN, 1, 10), 12345)));
+        FxThread.run(() -> shoot(file, r -> r.drawGame(runningGame(Setup.FLAT_FUN, 1, 10), 12345)));
     }
 
     @Test
@@ -46,7 +40,7 @@ class ScreenshotTest {
     void renderScenes() throws Exception {
         final var dir = Path.of(System.getProperty("shots"));
         Files.createDirectories(dir);
-        onFxThread(() -> {
+        FxThread.run(() -> {
             shoot(dir.resolve("game.png"), r -> r.drawGame(playedGame(Setup.FLAT_FUN, 7, 40), 12345));
             shoot(dir.resolve("game3x3.png"), r -> r.drawGame(playedGame(Setup.MANIA_3D, 2, 9), 1806));
             shoot(dir.resolve("game7x4.png"),
@@ -72,36 +66,6 @@ class ScreenshotTest {
                         new HallOfFame.Entry("", 999, "27.10.26")), 1, "Clau", true);
             });
         });
-    }
-
-    /// A step of work on the JavaFX application thread that may throw.
-    @FunctionalInterface
-    private interface FxWork {
-
-        /// Does the work.
-        ///
-        /// @throws Exception if the work fails
-        void run() throws Exception;
-    }
-
-    /// Runs the work on the JavaFX application thread and waits for it.
-    private static void onFxThread(final FxWork work) throws Exception {
-        synchronized (ScreenshotTest.class) {
-            if (!fxStarted) {
-                Platform.startup(() -> { });
-                fxStarted = true;
-            }
-        }
-        final var done = new CompletableFuture<Void>();
-        Platform.runLater(() -> {
-            try {
-                work.run();
-                done.complete(null);
-            } catch (final Throwable t) {
-                done.completeExceptionally(t);
-            }
-        });
-        done.get(30, TimeUnit.SECONDS);
     }
 
     /// Plays a game by dropping blocks at random positions, then starts a turn of the next
@@ -200,7 +164,6 @@ class ScreenshotTest {
         canvas.getGraphicsContext2D().setTransform(2, 0, 0, 2, 0, 0);
         scene.accept(new Renderer(canvas.getGraphicsContext2D()));
         final var params = new SnapshotParameters();
-        params.setTransform(Transform.scale(1, 1));
         final var img = canvas.snapshot(params, null);
         final var w = (int) img.getWidth();
         final var h = (int) img.getHeight();

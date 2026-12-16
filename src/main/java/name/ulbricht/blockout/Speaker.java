@@ -1,5 +1,6 @@
 package name.ulbricht.blockout;
 
+import java.util.Queue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
@@ -54,7 +55,15 @@ final class Speaker {
 
     void play(final Effect effect) {
         if (this.enabled) {
-            this.queue.offer(effect);
+            enqueue(this.queue, effect);
+        }
+    }
+
+    /// Adds an effect unless it is already waiting: a held key requests effects faster than they
+    /// can be played, and the sounds must not lag behind.
+    static void enqueue(final Queue<Effect> queue, final Effect effect) {
+        if (!queue.contains(effect)) {
+            queue.offer(effect);
         }
     }
 

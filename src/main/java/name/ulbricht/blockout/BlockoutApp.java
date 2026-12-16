@@ -1,7 +1,9 @@
 package name.ulbricht.blockout;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.prefs.Preferences;
 import java.util.random.RandomGenerator;
@@ -14,6 +16,7 @@ import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Pane;
 import javafx.stage.Screen;
@@ -30,12 +33,16 @@ public final class BlockoutApp extends Application {
     private enum SetupItem { LENGTH, WIDTH, DEPTH, BLOCK_SET, START_GAME }
 
     private static final List<Setup> PRESETS = List.of(Setup.FLAT_FUN, Setup.MANIA_3D, Setup.OUT_OF_CONTROL);
+    // Keys that act once per press; all others repeat while they are held
+    private static final Set<KeyCode> SINGLE_ACTION_KEYS =
+            EnumSet.of(KeyCode.ENTER, KeyCode.ESCAPE, KeyCode.SPACE, KeyCode.P, KeyCode.F11);
     private static final Preferences PREFERENCES = Preferences.userRoot().node("name/ulbricht/blockout");
 
     private final Settings settings = new Settings(PREFERENCES.node("settings"));
     private final HallOfFame hallOfFame = new HallOfFame(PREFERENCES.node("halloffame"));
     private final Speaker speaker = new Speaker(this.settings.sound());
     private final RandomGenerator random = RandomGenerator.getDefault();
+    private final Set<KeyCode> heldKeys = EnumSet.noneOf(KeyCode.class);
 
     private Stage stage;
     private Canvas canvas;
@@ -69,12 +76,17 @@ public final class BlockoutApp extends Application {
                 (bounds.getHeight() - 60) / Renderer.HEIGHT) * 2) / 2);
         final var scene = new Scene(root, Renderer.WIDTH * scale, Renderer.HEIGHT * scale);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+        scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> this.heldKeys.remove(e.getCode()));
         scene.addEventFilter(KeyEvent.KEY_TYPED, this::keyTyped);
 
         stage.setTitle("Blockout");
         AppIcons.apply(stage);
         stage.setScene(scene);
+        // Esc belongs to the menus and the game; F11 and Alt+Enter leave full screen
+        stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
         stage.setFullScreenExitHint("");
+        // A key released in another window is not reported
+        stage.focusedProperty().addListener(_ -> this.heldKeys.clear());
         stage.show();
 
         new AnimationTimer() {
@@ -91,12 +103,20 @@ public final class BlockoutApp extends Application {
 
     @Override
     public void stop() {
+        // Closing the window ends a game like Esc: its score counts
+        if (this.screen == View.GAME) {
+            endGame();
+        }
+        if (this.screen == View.ENTER_NAME) {
+            saveName();
+        }
         this.settings.save();
     }
 
     // -------------------------------------------------------------- main loop
 
-    private void frame() {
+    /// Advances the running game and draws the current screen.
+    void frame() {
         if (this.game != null && this.screen == View.GAME) {
             this.game.update(this.time);
         }
@@ -201,7 +221,10 @@ public final class BlockoutApp extends Application {
     }
 
     private void select() {
-        this.speaker.play(Speaker.Effect.MENU);
+        // In this menu most items lead to change(), which plays the sound itself
+        if (this.screen != View.CHANGE_SETUP) {
+            this.speaker.play(Speaker.Effect.MENU);
+        }
         switch (this.screen) {
             case MAIN -> {
                 switch (MainItem.values()[this.selected]) {
@@ -223,6 +246,7 @@ public final class BlockoutApp extends Application {
             }
             case CHANGE_SETUP -> {
                 if (SetupItem.values()[this.selected] == SetupItem.START_GAME) {
+                    this.speaker.play(Speaker.Effect.MENU);
                     show(View.START_LEVEL, this.settings.startLevel());
                 } else {
                     change(1);
@@ -271,7 +295,7 @@ public final class BlockoutApp extends Application {
 
     private void back() {
         switch (this.screen) {
-            case CHOOSE_SETUP, START_LEVEL, HALL_OF_FAME -> show(View.MAIN, 0);
+            case CHOOSE_SETUP, START_LEVEL -> show(View.MAIN, 0);
             case CHANGE_SETUP -> show(View.CHOOSE_SETUP, PRESETS.size());
             default -> { }
         }
@@ -282,6 +306,10 @@ public final class BlockoutApp extends Application {
     private void keyPressed(final KeyEvent e) {
         final var code = e.getCode();
         e.consume();
+        final var repeated = !this.heldKeys.add(code);
+        if (repeated && SINGLE_ACTION_KEYS.contains(code)) {
+            return;
+        }
         if (code == KeyCode.F11 || (code == KeyCode.ENTER && e.isAltDown())) {
             this.stage.setFullScreen(!this.stage.isFullScreen());
             return;
@@ -290,7 +318,7 @@ public final class BlockoutApp extends Application {
             case GAME -> gameKey(code);
             case ENTER_NAME -> {
                 if (code == KeyCode.ENTER) {
-                    this.hallOfFame.rename(this.settings.setup(), this.editRank, this.editText);
+                    saveName();
                     show(View.HALL_OF_FAME, 0);
                 } else if (code == KeyCode.BACK_SPACE && !this.editText.isEmpty()) {
                     this.editText = this.editText.substring(0, this.editText.length() - 1);
@@ -306,13 +334,18 @@ public final class BlockoutApp extends Application {
         }
     }
 
+    /// Stores the new hall of fame entry with the name typed so far.
+    private void saveName() {
+        this.hallOfFame.rename(this.settings.setup(), this.editRank, this.editText);
+    }
+
     private void keyTyped(final KeyEvent e) {
         if (this.screen != View.ENTER_NAME) {
             return;
         }
         final var c = e.getCharacter();
-        // Printable characters only; ';' separates the fields of the hall of fame file
-        if (c.length() == 1 && c.charAt(0) >= ' ' && c.charAt(0) != 127 && c.charAt(0) != ';'
+        // Printable characters only
+        if (c.length() == 1 && c.charAt(0) >= ' ' && c.charAt(0) != 127
                 && this.editText.length() < HallOfFame.NAME_LENGTH) {
             this.editText += c;
         }
@@ -325,7 +358,18 @@ public final class BlockoutApp extends Application {
             }
             return;
         }
-        final var action = switch (code) {
+        final var action = action(code);
+        if (action != null) {
+            this.game.press(action);
+        } else if (code == KeyCode.ESCAPE) {
+            this.game.abort();
+            endGame();
+        }
+    }
+
+    /// The command of a key during the game, or `null`.
+    static Game.Action action(final KeyCode code) {
+        return switch (code) {
             case LEFT, KP_LEFT, NUMPAD4 -> Game.Action.LEFT;
             case RIGHT, KP_RIGHT, NUMPAD6 -> Game.Action.RIGHT;
             case UP, KP_UP, NUMPAD8 -> Game.Action.UP;
@@ -344,12 +388,6 @@ public final class BlockoutApp extends Application {
             case P -> Game.Action.PAUSE;
             default -> null;
         };
-        if (action != null) {
-            this.game.press(action);
-        } else if (code == KeyCode.ESCAPE) {
-            this.game.abort();
-            endGame();
-        }
     }
 
     /// After game over: name entry if the score made it into the hall of fame, else the list.

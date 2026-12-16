@@ -40,8 +40,9 @@ Maven itself is provided by the Maven Wrapper.
 
 On Windows use `mvnw.cmd` instead of `./mvnw`.
 
-Render scenes as PNG: `./mvnw test -Dtest=ScreenshotTest -Dshots=<directory>`. The picture at the top of
-this file is generated the same way: `./mvnw test -Dtest=ScreenshotTest -Dscreenshot=docs/screenshot.png`.
+Render scenes as PNG: `./mvnw test -Dtest=ScreenshotTest "-Dshots=<directory>"`. The picture at the top of
+this file is generated the same way: `./mvnw test -Dtest=ScreenshotTest "-Dscreenshot=docs/screenshot.png"`.
+The quotes are needed in PowerShell.
 
 ## Controls
 
@@ -55,6 +56,9 @@ this file is generated the same way: `./mvnw test -Dtest=ScreenshotTest -Dscreen
 | P | Pause |
 | Esc | Quit game |
 | F11 / Alt+Enter | Full screen |
+
+In the menus, up and down select an item, left and right change a value, Enter or Space confirms and Esc goes
+back. Enter also finishes the name entry and closes the hall of fame.
 
 The earlier a block is dropped, the more points it scores. An empty pit counts as two additional
 layers.
