@@ -42,7 +42,7 @@ jobs:
             exit 1
           fi
           for property in project.version app.version; do
-            value="$(./mvnw --batch-mode --quiet help:evaluate -Dexpression="$property" -DforceStdout)"
+            value="$(./mvnw --batch-mode --quiet --non-recursive help:evaluate -Dexpression="$property" -DforceStdout)"
             if [[ "$value" != "$version" ]]; then
               echo "::error::The tag is $GITHUB_REF_NAME, but $property in pom.xml is $value."
               exit 1
