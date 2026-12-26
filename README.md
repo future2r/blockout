@@ -4,10 +4,8 @@ Remake of the DOS game *Blockout* (California Dreams, 1989) with Java 27 and Jav
 
 ![Blockout: a block falling into the 5×5×12 pit, the layers below it filled in their colours](docs/screenshot.png)
 
-Game rules, block shapes, falling speed, scoring and rotation behaviour follow the original
-(factors taken from the measurements documented by BlockOut II by Jean-Luc Pons). The look is based
-on the DOS VGA version: EGA palette, green wireframe, layer colours from the bottom up
-blue, green, cyan, red, magenta, brown, grey.
+Game rules, speeds and scoring follow the original, with the measurements documented by BlockOut II (Jean-Luc Pons); the
+look follows the DOS VGA version.
 
 ## Requirements
 
