@@ -2,6 +2,7 @@ package name.ulbricht.blockout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 /// A block made of unit cubes, in local coordinates (x grows to the left on screen, y grows
 /// upwards, z grows into the pit).
@@ -26,15 +27,19 @@ record PolyCube(List<Point> cubes, int highScore, int lowScore, boolean flat, bo
     }
 
     int width() {
-        return extent(0);
+        return extent(Point::x);
     }
 
     int height() {
-        return extent(1);
+        return extent(Point::y);
     }
 
     int depth() {
-        return extent(2);
+        return extent(Point::z);
+    }
+
+    private int extent(final ToIntFunction<Point> coordinate) {
+        return this.cubes.stream().mapToInt(coordinate).max().orElseThrow() + 1;
     }
 
     int maxDim() {
@@ -55,68 +60,65 @@ record PolyCube(List<Point> cubes, int highScore, int lowScore, boolean flat, bo
         return c.plus((r.x() - 1) / 2, (r.y() - 1) / 2, (r.z() - 1) / 2);
     }
 
-    /// The position of the lattice point `p` when the block is turned by the row major matrix
-    /// `r` around its center.
-    double[] rotateVertex(final double[] r, final Point p) {
-        final var c = center();
-        final double dx = p.x() - c.x();
-        final double dy = p.y() - c.y();
-        final double dz = p.z() - c.z();
-        return new double[] {
-            r[0] * dx + r[1] * dy + r[2] * dz + c.x(),
-            r[3] * dx + r[4] * dy + r[5] * dz + c.y(),
-            r[6] * dx + r[7] * dy + r[8] * dz + c.z()
-        };
+    /// The cells the block occupies when it is turned by `rot` and moved by `offset`.
+    List<Point> cellsAt(final Rot rot, final Point offset) {
+        return this.cubes.stream().map(c -> rotateCell(rot, c).plus(offset)).toList();
     }
 
-    private int extent(final int axis) {
-        var max = 0;
-        for (final var c : this.cubes) {
-            max = Math.max(max, c.get(axis));
-        }
-        return max + 1;
+    /// The position of the lattice point `p` when the block is turned by the row major matrix
+    /// `r` around its center.
+    Position rotateVertex(final double[] r, final Point p) {
+        final var c = center();
+        final var d = p.minus(c);
+        return new Position(
+                r[0] * d.x() + r[1] * d.y() + r[2] * d.z() + c.x(),
+                r[3] * d.x() + r[4] * d.y() + r[5] * d.z() + c.y(),
+                r[6] * d.x() + r[7] * d.y() + r[8] * d.z() + c.z());
     }
 
     /// A wireframe edge between two lattice points.
     record Edge(Point from, Point to) {
     }
 
-    /// Visible wireframe edges. An edge is drawn when the faces meeting there are not
-    /// coplanar, so the seams between cubes on a flat side stay invisible.
+    /// Visible wireframe edges of unit length. The seams between cubes on a flat side stay invisible.
     List<Edge> edges() {
         final var edges = new ArrayList<Edge>();
-        final int[] dim = {width(), height(), depth()};
-        for (var axis = 0; axis < 3; axis++) {
-            final var u = (axis + 1) % 3;
-            final var v = (axis + 2) % 3;
-            for (var a = 0; a < dim[axis]; a++) {
-                for (var i = 0; i <= dim[u]; i++) {
-                    for (var j = 0; j <= dim[v]; j++) {
-                        // The four cells around the edge
-                        final var c00 = has(axis, a, u, i - 1, v, j - 1);
-                        final var c10 = has(axis, a, u, i, v, j - 1);
-                        final var c01 = has(axis, a, u, i - 1, v, j);
-                        final var c11 = has(axis, a, u, i, v, j);
-                        final var n = (c00 ? 1 : 0) + (c10 ? 1 : 0) + (c01 ? 1 : 0) + (c11 ? 1 : 0);
-                        if (n == 1 || n == 3 || (n == 2 && c00 == c11)) {
-                            edges.add(new Edge(point(axis, a, u, i, v, j), point(axis, a + 1, u, i, v, j)));
-                        }
-                    }
-                }
-            }
+        for (final var from : latticePoints()) {
+            addEdgeIfVisible(edges, from, Point.X, Point.Y, Point.Z);
+            addEdgeIfVisible(edges, from, Point.Y, Point.Z, Point.X);
+            addEdgeIfVisible(edges, from, Point.Z, Point.X, Point.Y);
         }
         return edges;
     }
 
-    private boolean has(final int axis, final int a, final int u, final int i, final int v, final int j) {
-        return this.cubes.contains(point(axis, a, u, i, v, j));
+    /// All corners of the cells in the box around the block.
+    private List<Point> latticePoints() {
+        final var points = new ArrayList<Point>();
+        for (var x = 0; x <= width(); x++) {
+            for (var y = 0; y <= height(); y++) {
+                for (var z = 0; z <= depth(); z++) {
+                    points.add(new Point(x, y, z));
+                }
+            }
+        }
+        return points;
     }
 
-    private static Point point(final int axis, final int a, final int u, final int i, final int v, final int j) {
-        final var c = new int[3];
-        c[axis] = a;
-        c[u] = i;
-        c[v] = j;
-        return Point.of(c);
+    /// Adds the edge from `from` in the direction `along` if the faces meeting there are not
+    /// coplanar; `u` and `v` are the directions across the edge.
+    private void addEdgeIfVisible(final List<Edge> edges, final Point from, final Point along, final Point u,
+            final Point v) {
+        // The four cells around the edge
+        final var cell = this.cubes.contains(from);
+        final var beforeU = this.cubes.contains(from.minus(u));
+        final var beforeV = this.cubes.contains(from.minus(v));
+        final var beforeBoth = this.cubes.contains(from.minus(u).minus(v));
+
+        // Without a change in one direction the edge lies outside, inside or on a flat side
+        final var sameAlongU = cell == beforeU && beforeV == beforeBoth;
+        final var sameAlongV = cell == beforeV && beforeU == beforeBoth;
+        if (!sameAlongU && !sameAlongV) {
+            edges.add(new Edge(from, from.plus(along)));
+        }
     }
 }

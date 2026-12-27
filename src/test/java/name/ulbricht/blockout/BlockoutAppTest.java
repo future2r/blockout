@@ -246,12 +246,12 @@ class BlockoutAppTest {
         assertKeys(Game.Action.ROT_X, KeyCode.A);
         assertKeys(Game.Action.ROT_Y, KeyCode.S);
         assertKeys(Game.Action.ROT_Z, KeyCode.D);
-        assertNull(BlockoutApp.action(KeyCode.ESCAPE));
+        assertNull(GameKeys.action(KeyCode.ESCAPE));
     }
 
     private static void assertKeys(final Game.Action action, final KeyCode... codes) {
         for (final var code : codes) {
-            assertEquals(action, BlockoutApp.action(code), code.name());
+            assertEquals(action, GameKeys.action(code), code.name());
         }
     }
 

@@ -26,6 +26,10 @@ final class Pit {
         return this.width;
     }
 
+    int height() {
+        return this.height;
+    }
+
     int depth() {
         return this.depth;
     }
@@ -59,7 +63,7 @@ final class Pit {
         return count(z) == 0;
     }
 
-    boolean layerFull(final int z) {
+    private boolean layerFull(final int z) {
         return count(z) == this.layerSize;
     }
 
@@ -90,7 +94,10 @@ final class Pit {
     }
 
     private static int back(final int v, final int size) {
-        return v < 0 ? -v : v >= size ? size - v - 1 : 0;
+        if (v < 0) {
+            return -v;
+        }
+        return v >= size ? size - 1 - v : 0;
     }
 
     private int count(final int z) {

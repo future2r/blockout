@@ -59,33 +59,76 @@ public final class IconGenerator {
         writeIcns(MACOS_ICON);
     }
 
-    /// The motif. The pit is projected like in the game: a point at depth `z` (0 = rim) lies
-    /// `1 / (1 + c z)` times as far from the centre as on the rim.
-    private static void draw(final Graphics2D g, final int size) {
-        final var small = size <= 24;
-        final var medium = size <= 48;
+    /// How much detail an icon shows: the smaller the icon, the fewer lines, and the thicker they are.
+    ///
+    /// @param cells       cells along each side of the pit
+    /// @param depth       layers of the pit
+    /// @param rim         half the side of the rim, relative to the size of the icon
+    /// @param floor       size of the floor relative to the rim
+    /// @param grid        whether the floor grid and the lines running down the walls are drawn
+    /// @param linesAcross how many line widths fit across the icon
+    /// @param blockTop    depth of the top faces of the block
+    /// @param blockHeight height of its cubes
+    /// @param blockEdges  whether the block has black edges as in the game
+    private record Detail(int cells, int depth, double rim, double floor, boolean grid, double linesAcross,
+            double blockTop, double blockHeight, boolean blockEdges) {
 
+        private static final Detail SMALL = new Detail(3, 1, 0.40, 0.45, false, 13, 0.3, 0.5, false);
+        private static final Detail MEDIUM = new Detail(3, 2, 0.39, 0.4, true, 26, 0.5, 0.8, true);
+        private static final Detail LARGE = new Detail(5, 5, 0.39, 0.36, true, 110, 1.0, 1.0, true);
+
+        static Detail of(final int size) {
+            if (size <= 24) {
+                return SMALL;
+            }
+            return size <= 48 ? MEDIUM : LARGE;
+        }
+
+        float lineWidth(final int size) {
+            return (float) Math.max(1.0, size / this.linesAcross);
+        }
+    }
+
+    /// The motif.
+    private static void draw(final Graphics2D g, final int size) {
         final var inset = size * 0.02;
         final var corner = size * 0.22;
         g.setColor(BLACK);
         g.fill(new RoundRectangle2D.Double(inset, inset, size - 2 * inset, size - 2 * inset, corner, corner));
 
-        // Pit: cells x cells floor, depth layers, the floor shrunk to `floor` of the rim
-        final var cells = medium ? 3 : 5;
-        final var depth = small ? 1 : medium ? 2 : 5;
-        final var floor = small ? 0.45 : medium ? 0.4 : 0.36;
-        final var c = (1 / floor - 1) / depth;
-        final var centre = size / 2.0;
-        final var half = size * (small ? 0.40 : 0.39);
-        final Projection p = (x, y, z) -> {
-            final var f = half / (1 + c * z);
-            return new double[] {centre + (2 * x / cells - 1) * f, centre + (2 * y / cells - 1) * f};
-        };
+        final var detail = Detail.of(size);
+        final var projection = projection(detail, size);
+        final var lineWidth = detail.lineWidth(size);
+        g.setStroke(roundStroke(lineWidth));
+        drawPit(g, projection, detail);
+        g.setStroke(roundStroke(detail.blockEdges() ? (float) Math.max(1.0, lineWidth * 0.7) : 0));
+        drawBlock(g, projection, detail);
+    }
 
-        final var line = (float) Math.max(1.0, small ? size / 13.0 : medium ? size / 26.0 : size / 110.0);
-        g.setStroke(new BasicStroke(line, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    private static BasicStroke roundStroke(final float width) {
+        return new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    }
+
+    /// The pit is projected like in the game: a point at depth `z` (0 = rim) lies `1 / (1 + c z)`
+    /// times as far from the centre as on the rim.
+    private static Projection projection(final Detail detail, final int size) {
+        final var c = (1 / detail.floor() - 1) / detail.depth();
+        final var centre = size / 2.0;
+        final var half = size * detail.rim();
+        return (x, y, z) -> {
+            final var f = half / (1 + c * z);
+            return new double[] {
+                centre + (2 * x / detail.cells() - 1) * f,
+                centre + (2 * y / detail.cells() - 1) * f
+            };
+        };
+    }
+
+    private static void drawPit(final Graphics2D g, final Projection p, final Detail detail) {
+        final var cells = detail.cells();
+        final var depth = detail.depth();
         g.setColor(GREEN);
-        if (!small) {
+        if (detail.grid()) {
             // Floor grid and the lines running down the walls
             for (var i = 1; i < cells; i++) {
                 line(g, p, i, 0, depth, i, cells, depth);
@@ -106,40 +149,48 @@ public final class IconGenerator {
         line(g, p, cells, cells, 0, cells, cells, depth);
         g.setColor(LIGHT_GREEN);
         ring(g, p, cells, 0);
+    }
 
-        // The block: an L of cubes against the left wall, below the rim; the side faces turned towards the
-        // viewer first, then the top faces. Black edges as in the game, except in small icons.
-        final var y0 = (cells - 2) / 2;
-        final var block = List.of(List.of(0, y0), List.of(0, y0 + 1), List.of(0, y0 + 2),
-                List.of(1, y0 + 2));
-        final var top = small ? 0.3 : medium ? 0.5 : 1.0;
-        final var bottom = top + (small ? 0.5 : medium ? 0.8 : 1.0);
-        final var middle = cells / 2.0;
-        g.setStroke(new BasicStroke(small ? 0 : (float) Math.max(1.0, line * 0.7), BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND));
+    /// The block: an L of cubes against the left wall, below the rim; the side faces turned towards the
+    /// viewer first, then the top faces.
+    private static void drawBlock(final Graphics2D g, final Projection p, final Detail detail) {
+        final var firstRow = (detail.cells() - 2) / 2;
+        final var block = List.of(new Cube(0, firstRow), new Cube(0, firstRow + 1), new Cube(0, firstRow + 2),
+                new Cube(1, firstRow + 2));
+        final var top = detail.blockTop();
+        final var bottom = top + detail.blockHeight();
+        final var middle = detail.cells() / 2.0;
         for (final var cube : block) {
-            final int x = cube.get(0);
-            final int y = cube.get(1);
-            if (x > middle && !block.contains(List.of(x - 1, y))) {
-                face(g, RED, p.at(x, y, top), p.at(x, y + 1, top), p.at(x, y + 1, bottom), p.at(x, y, bottom));
+            final var x = cube.x();
+            final var y = cube.y();
+            if (x > middle && !block.contains(new Cube(x - 1, y))) {
+                sideFace(g, p, x, y, x, y + 1, top, bottom);
             }
-            if (x + 1 < middle && !block.contains(List.of(x + 1, y))) {
-                face(g, RED, p.at(x + 1, y, top), p.at(x + 1, y + 1, top), p.at(x + 1, y + 1, bottom),
-                        p.at(x + 1, y, bottom));
+            if (x + 1 < middle && !block.contains(new Cube(x + 1, y))) {
+                sideFace(g, p, x + 1, y, x + 1, y + 1, top, bottom);
             }
-            if (y > middle && !block.contains(List.of(x, y - 1))) {
-                face(g, RED, p.at(x, y, top), p.at(x + 1, y, top), p.at(x + 1, y, bottom), p.at(x, y, bottom));
+            if (y > middle && !block.contains(new Cube(x, y - 1))) {
+                sideFace(g, p, x, y, x + 1, y, top, bottom);
             }
-            if (y + 1 < middle && !block.contains(List.of(x, y + 1))) {
-                face(g, RED, p.at(x, y + 1, top), p.at(x + 1, y + 1, top), p.at(x + 1, y + 1, bottom),
-                        p.at(x, y + 1, bottom));
+            if (y + 1 < middle && !block.contains(new Cube(x, y + 1))) {
+                sideFace(g, p, x, y + 1, x + 1, y + 1, top, bottom);
             }
         }
         for (final var cube : block) {
-            final int x = cube.get(0);
-            final int y = cube.get(1);
+            final var x = cube.x();
+            final var y = cube.y();
             face(g, LIGHT_RED, p.at(x, y, top), p.at(x + 1, y, top), p.at(x + 1, y + 1, top), p.at(x, y + 1, top));
         }
+    }
+
+    /// A cube of the block, seen from above.
+    private record Cube(int x, int y) {
+    }
+
+    /// The side face below the line from (x1, y1) to (x2, y2).
+    private static void sideFace(final Graphics2D g, final Projection p, final int x1, final int y1, final int x2,
+            final int y2, final double top, final double bottom) {
+        face(g, RED, p.at(x1, y1, top), p.at(x2, y2, top), p.at(x2, y2, bottom), p.at(x1, y1, bottom));
     }
 
     /// Maps a point of the pit (grid units, depth 0 = rim) to the image.

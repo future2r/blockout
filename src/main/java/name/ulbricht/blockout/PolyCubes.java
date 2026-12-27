@@ -6,6 +6,8 @@ import java.util.List;
 /// The 41 blocks of the game, with scores measured from the original.
 final class PolyCubes {
 
+    // Each line: score when dropped from the top, score when not dropped, part of FLAT, part of BASIC, cells;
+    // the comment is the index in the list
     static final List<PolyCube> ALL = List.of(
         p(156, 14, true, false, new int[][] {{0, 0, 0}}), // 0
         p(156, 14, true, false, new int[][] {{0, 0, 0}, {0, 1, 0}}), // 1
@@ -55,6 +57,7 @@ final class PolyCubes {
 
     private static PolyCube p(final int high, final int low, final boolean flat, final boolean basic,
             final int[][] cubes) {
-        return new PolyCube(Arrays.stream(cubes).map(Point::of).toList(), high, low, flat, basic);
+        final var cells = Arrays.stream(cubes).map(c -> new Point(c[0], c[1], c[2])).toList();
+        return new PolyCube(cells, high, low, flat, basic);
     }
 }

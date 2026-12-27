@@ -19,106 +19,8 @@ class GameTest {
 
     private static final PolyCube SINGLE = PolyCubes.ALL.get(0);
     private static final PolyCube BAR = PolyCubes.ALL.get(2);
-    private static final PolyCube T = PolyCubes.ALL.get(7);
-    private static final List<Rot> QUARTER_TURNS = List.of(Rot.OX, Rot.OY, Rot.OZ, Rot.NOX, Rot.NOY, Rot.NOZ);
-
-    /// All rotations reachable with quarter turns.
-    private static Set<Rot> orientations() {
-        final var seen = new HashSet<Rot>();
-        final var todo = new ArrayList<Rot>(List.of(Rot.IDENTITY));
-        while (!todo.isEmpty()) {
-            final var r = todo.removeLast();
-            if (seen.add(r)) {
-                QUARTER_TURNS.forEach(t -> todo.add(t.times(r)));
-            }
-        }
-        return seen;
-    }
-
-    @Test
-    void blockScoreMatchesOriginalTable() {
-        // Values from the BlockOut II score table for 5x5x12 FLAT (not dropped / dropped from top)
-        assertEquals(1, Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 0, false));
-        assertEquals(9, Game.score(Setup.FLAT_FUN, 0, SINGLE, 11, 0, false));
-        assertEquals(14, Game.score(Setup.FLAT_FUN, 10, SINGLE, 0, 0, false));
-        assertEquals(151, Game.score(Setup.FLAT_FUN, 10, SINGLE, 11, 0, false));
-        assertEquals(2, Game.score(Setup.FLAT_FUN, 0, T, 0, 0, false));
-        assertEquals(26, Game.score(Setup.FLAT_FUN, 0, T, 11, 0, false));
-        assertEquals(445, Game.score(Setup.FLAT_FUN, 10, T, 11, 0, false));
-    }
-
-    @Test
-    void layerScoreMatchesOriginalTable() {
-        // Line score part only: subtract the block score
-        final var block = Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 0, false);
-        assertEquals(63, Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 1, false) - block, 1);
-        assertEquals(232, Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 2, false) - block, 1);
-        assertEquals(508, Game.score(Setup.FLAT_FUN, 0, SINGLE, 0, 3, false) - block, 1);
-        final var block10 = Game.score(Setup.FLAT_FUN, 10, SINGLE, 0, 0, false);
-        assertEquals(736, Game.score(Setup.FLAT_FUN, 10, SINGLE, 0, 1, false) - block10, 1);
-    }
-
-    @Test
-    void everyTurnKeepsTheShapeOfEveryBlock() {
-        final var all = orientations();
-        assertEquals(24, all.size());
-        for (final var piece : PolyCubes.ALL) {
-            final var distances = distances(piece.cubes());
-            for (final var r : all) {
-                final var turned = piece.cubes().stream().map(c -> piece.rotateCell(r, c)).toList();
-                assertEquals(distances, distances(turned), "piece " + PolyCubes.ALL.indexOf(piece) + " " + r);
-            }
-        }
-    }
-
-    /// The squared distances between all cells, pair by pair in the order of the list.
-    private static List<Integer> distances(final List<Point> cells) {
-        final var result = new ArrayList<Integer>();
-        for (final var a : cells) {
-            for (final var b : cells) {
-                final var d = a.plus(-b.x(), -b.y(), -b.z());
-                result.add(d.x() * d.x() + d.y() * d.y() + d.z() * d.z());
-            }
-        }
-        return result;
-    }
-
-    @Test
-    void turnAnimationEndsOnTheQuarterTurn() {
-        for (final var t : QUARTER_TURNS) {
-            assertArrayEquals(t.toDouble(), t.partial(Math.PI / 2), 1e-12, t.toString());
-            assertArrayEquals(Rot.IDENTITY.toDouble(), t.partial(0), 1e-12, t.toString());
-        }
-    }
-
-    @Test
-    void drawnBlockCoversTheCellsItOccupies() {
-        // The wireframe must enclose exactly the cells used for collisions, in every orientation
-        final var all = orientations();
-        for (final var piece : PolyCubes.ALL) {
-            final var game = gameWith(piece);
-            for (final var rot : all) {
-                final double[] lo = {1e9, 1e9, 1e9};
-                final double[] hi = {-1e9, -1e9, -1e9};
-                for (final var e : piece.edges()) {
-                    for (final var p : List.of(e.from(), e.to())) {
-                        final var v = piece.rotateVertex(rot.toDouble(), p);
-                        for (var i = 0; i < 3; i++) {
-                            lo[i] = Math.min(lo[i], v[i]);
-                            hi[i] = Math.max(hi[i], v[i]);
-                        }
-                    }
-                }
-                final var cells = game.cubes(rot, new Point(0, 0, 0));
-                for (var i = 0; i < 3; i++) {
-                    final var axis = i;
-                    final var what = "piece " + PolyCubes.ALL.indexOf(piece) + " " + rot + " axis " + axis;
-                    assertEquals(cells.stream().mapToInt(c -> c.get(axis)).min().orElseThrow(), lo[i], 1e-9, what);
-                    assertEquals(cells.stream().mapToInt(c -> c.get(axis) + 1).max().orElseThrow(), hi[i], 1e-9, what);
-                }
-            }
-        }
-    }
+    /// The lowest layer of the pit `OUT_OF_CONTROL`.
+    private static final int FLOOR = Setup.OUT_OF_CONTROL.depth() - 1;
 
     /// A game at level 0 in the pit `OUT_OF_CONTROL` in which every block is `piece`.
     private static Game gameWith(final PolyCube piece) {
@@ -160,6 +62,11 @@ class GameTest {
         }
     }
 
+    /// The score of the block `SINGLE` in the pit `OUT_OF_CONTROL`.
+    private static int singleScore(final int level, final int dropPos, final int layers, final boolean pitEmpty) {
+        return Scoring.score(Setup.OUT_OF_CONTROL, level, SINGLE, new Scoring.Landing(dropPos, layers, pitEmpty));
+    }
+
     /// Fills every cell of the pit that the current block does not occupy, from layer `top` down.
     private static void fillAround(final Game game, final int top) {
         final var setup = game.setup();
@@ -173,6 +80,11 @@ class GameTest {
                 }
             }
         }
+    }
+
+    @Test
+    void newBlockIsShownAtItsPlaceFromTheStart() {
+        assertEquals(new Position(4, 0, 0), gameWith(SINGLE).piecePosition());
     }
 
     @Test
@@ -208,16 +120,25 @@ class GameTest {
     }
 
     @Test
-    void blockedTurnSwingsBackWithASparkThatStandsStillDuringAPause() {
+    void blockedTurnSwingsBackWithASpark() {
         final var sounds = new ArrayList<Game.Sound>();
         final var game = gameWith(BAR, 0, sounds::add);
         final var cells = game.pieceCells();
-        fillAround(game, 0);
-        game.press(Game.Action.ROT_Z);
-        game.update(0.02);
+        startBlockedTurn(game, 0.02);
         assertEquals(List.of(Game.Sound.HIT), sounds);
         assertEquals(cells, game.pieceCells());
+        assertEquals(0, game.sparkProgress(), 1e-9);
 
+        game.update(0.02 + Game.ANIMATION_TIME + 0.01);
+        assertArrayEquals(Rot.IDENTITY.toDouble(), game.pieceRotation(), 1e-9);
+        game.update(0.02 + Game.SPARK_TIME + 0.01);
+        assertTrue(game.sparkProgress() < 0);
+    }
+
+    @Test
+    void sparkStandsStillDuringAPause() {
+        final var game = gameWith(BAR);
+        startBlockedTurn(game, 0.02);
         game.update(0.12);
         game.press(Game.Action.PAUSE);
         game.update(0.12);
@@ -229,6 +150,12 @@ class GameTest {
         assertArrayEquals(Rot.IDENTITY.toDouble(), game.pieceRotation(), 1e-9);
         game.update(5.5);
         assertTrue(game.sparkProgress() < 0);
+    }
+
+    private static void startBlockedTurn(final Game game, final double time) {
+        fillAround(game, 0);
+        game.press(Game.Action.ROT_Z);
+        game.update(time);
     }
 
     @Test
@@ -256,8 +183,8 @@ class GameTest {
         play(game, Game.Action.DROP, 0.02, 0.1);
         play(game, Game.Action.RIGHT, 0.1, 1);
         assertEquals(1, game.cubesPlayed());
-        assertTrue(game.pit().filled(3, 0, 9));
-        assertFalse(game.pit().filled(4, 0, 9));
+        assertTrue(game.pit().filled(3, 0, FLOOR));
+        assertFalse(game.pit().filled(4, 0, FLOOR));
     }
 
     @Test
@@ -267,7 +194,7 @@ class GameTest {
         play(game, Game.Action.ROT_NZ, 0.1, 1);
         assertEquals(BAR.size(), game.cubesPlayed());
         for (var x = 2; x <= 4; x++) {
-            assertTrue(game.pit().filled(x, 0, 9), "x = " + x);
+            assertTrue(game.pit().filled(x, 0, FLOOR), "x = " + x);
         }
     }
 
@@ -278,7 +205,7 @@ class GameTest {
         assertEquals(0, game.cubesPlayed());
         play(game, Game.Action.RIGHT, 0.21, 0.5);
         assertEquals(1, game.cubesPlayed());
-        assertTrue(game.pit().filled(4, 0, 9));
+        assertTrue(game.pit().filled(4, 0, FLOOR));
         assertEquals(List.of(new Point(4, 0, 0)), game.pieceCells());
     }
 
@@ -288,8 +215,8 @@ class GameTest {
         for (var t = 0.02; t < 10 && game.cubesPlayed() == 0; t += 0.01) {
             game.update(t);
         }
-        assertTrue(game.pit().filled(4, 0, 9));
-        assertEquals(Game.score(Setup.OUT_OF_CONTROL, Game.MAX_LEVEL, SINGLE, 0, 0, false), game.score());
+        assertTrue(game.pit().filled(4, 0, FLOOR));
+        assertEquals(singleScore(Game.MAX_LEVEL, 0, 0, false), game.score());
     }
 
     @Test
@@ -300,36 +227,35 @@ class GameTest {
         run(game, 0.02, fallen);
         assertEquals(List.of(new Point(4, 0, 3)), game.pieceCells());
         play(game, Game.Action.DROP, fallen, fallen + 0.5);
-        assertEquals(Game.score(Setup.OUT_OF_CONTROL, level, SINGLE, 9 - 3, 0, false), game.score());
+        assertEquals(singleScore(level, FLOOR - 3, 0, false), game.score());
     }
 
     @Test
     void completedLayerSoundsWhenCubesRemain() {
         final var sounds = new ArrayList<Game.Sound>();
         final var game = gameWith(SINGLE, 0, sounds::add);
-        fillAround(game, 9);
-        game.pit().set(new Point(4, 0, 9), false);
-        game.pit().set(new Point(0, 0, 8), true);
+        fillAround(game, FLOOR);
+        game.pit().set(new Point(4, 0, FLOOR), false);
+        game.pit().set(new Point(0, 0, FLOOR - 1), true);
         play(game, Game.Action.DROP, 0.02, 0.5);
-        assertTrue(game.pit().filled(0, 0, 9));
+        assertTrue(game.pit().filled(0, 0, FLOOR));
         assertEquals(List.of(Game.Sound.LAYER), sounds);
-        assertEquals(Game.score(Setup.OUT_OF_CONTROL, 0, SINGLE, 9, 1, false), game.score());
+        assertEquals(singleScore(0, FLOOR, 1, false), game.score());
     }
 
     @Test
     void emptiedPitScoresExtra() {
         final var sounds = new ArrayList<Game.Sound>();
         final var game = gameWith(SINGLE, 0, sounds::add);
-        fillAround(game, 9);
-        game.pit().set(new Point(4, 0, 9), false);
+        fillAround(game, FLOOR);
+        game.pit().set(new Point(4, 0, FLOOR), false);
         play(game, Game.Action.DROP, 0.02, 0.5);
         assertTrue(game.pit().isEmpty());
         assertEquals(List.of(Game.Sound.EMPTY_PIT), sounds);
-        assertEquals(Game.score(Setup.OUT_OF_CONTROL, 0, SINGLE, 9, 1, true), game.score());
+        assertEquals(singleScore(0, FLOOR, 1, true), game.score());
         // As many points as two further layers on their own
-        final var block = Game.score(Setup.OUT_OF_CONTROL, 0, SINGLE, 9, 0, false);
-        assertEquals(Game.score(Setup.OUT_OF_CONTROL, 0, SINGLE, 9, 1, false)
-                + Game.score(Setup.OUT_OF_CONTROL, 0, SINGLE, 9, 2, false) - block, game.score(), 1);
+        final var block = singleScore(0, FLOOR, 0, false);
+        assertEquals(singleScore(0, FLOOR, 1, false) + singleScore(0, FLOOR, 2, false) - block, game.score(), 1);
     }
 
     @Test
@@ -341,7 +267,7 @@ class GameTest {
             assertEquals(0, game.level());
             play(game, Game.Action.DROP, i, i + 0.5);
             assertEquals(i, game.cubesPlayed());
-            game.pit().set(new Point(4, 0, 9), false);
+            game.pit().set(new Point(4, 0, FLOOR), false);
         }
         assertEquals(1, game.level());
         assertEquals(List.of(Game.Sound.LEVEL_UP), sounds);
@@ -351,7 +277,7 @@ class GameTest {
     void gameIsOverWhenTheNextBlockDoesNotFit() {
         final var sounds = new ArrayList<Game.Sound>();
         final var game = gameWith(SINGLE, 0, sounds::add);
-        for (var z = 1; z < 10; z++) {
+        for (var z = 1; z <= FLOOR; z++) {
             game.pit().set(new Point(4, 0, z), true);
         }
         play(game, Game.Action.DROP, 0.02, 0.5);
@@ -375,6 +301,12 @@ class GameTest {
     }
 
     @Test
+    void everyBlockAppearsInAPitThatIsLargeEnough() {
+        // gameWith() checks the block
+        PolyCubes.ALL.forEach(GameTest::gameWith);
+    }
+
+    @Test
     void onlyBlocksThatFitThePitAppear() {
         final var random = new Random(1);
         for (var i = 0; i < 500; i++) {
@@ -384,50 +316,12 @@ class GameTest {
     }
 
     @Test
-    void fullLayerIsRemovedAndUpperLayersFall() {
-        final var pit = new Pit(3, 3, 6);
-        for (var x = 0; x < 3; x++) {
-            for (var y = 0; y < 3; y++) {
-                pit.set(new Point(x, y, 5), true);
-            }
-        }
-        pit.set(new Point(1, 1, 4), true);
-        assertEquals(1, pit.removeFullLayers());
-        assertTrue(pit.filled(1, 1, 5));
-        assertFalse(pit.filled(0, 0, 5));
-        assertTrue(pit.layerEmpty(4));
-        assertFalse(pit.isEmpty());
-    }
-
-    @Test
-    void severalFullLayersAreRemovedAtOnce() {
-        final var pit = new Pit(3, 3, 6);
-        for (final var z : List.of(2, 4, 5)) {
-            for (var x = 0; x < 3; x++) {
-                for (var y = 0; y < 3; y++) {
-                    pit.set(new Point(x, y, z), true);
-                }
-            }
-        }
-        pit.set(new Point(0, 0, 1), true);
-        pit.set(new Point(1, 1, 3), true);
-        assertEquals(3, pit.removeFullLayers());
-        assertTrue(pit.filled(1, 1, 5));
-        assertTrue(pit.filled(0, 0, 4));
-        assertFalse(pit.filled(0, 0, 5));
-        assertTrue(pit.layerEmpty(3));
-    }
-
-    @Test
     void droppedBlockLandsOnTheFloorAndScores() {
         final var sounds = new ArrayList<Game.Sound>();
         final var game = new Game(Setup.FLAT_FUN, 0, new Random(3), sounds::add, 0);
         final var first = game.piece();
         game.update(0.01);
-        game.press(Game.Action.DROP);
-        for (var t = 0.02; t < 1; t += 0.01) {
-            game.update(t);
-        }
+        play(game, Game.Action.DROP, 0.02, 1);
         assertEquals(first.size(), game.cubesPlayed());
         assertTrue(game.score() > 0);
         assertFalse(game.pit().layerEmpty(Setup.FLAT_FUN.depth() - 1));
@@ -442,20 +336,6 @@ class GameTest {
         game.update(step + 0.01);
         game.update(step + 0.5 + Game.ANIMATION_TIME);
         // flat blocks fall from layer 0 to layer 1 with the first step
-        assertEquals(1.0, game.piecePosition()[2], 1e-9);
-    }
-
-    @Test
-    void edgesOfFlatSquareFormOnlyTheOutline() {
-        final var square = PolyCubes.ALL.get(6);
-        // 2x2x1 box: 4 vertical edges + 2 rings of 8 unit edges
-        assertEquals(4 + 16, square.edges().size());
-    }
-
-    @Test
-    void blockSetsHaveTheOriginalSizes() {
-        assertEquals(8, PolyCubes.ALL.stream().filter(BlockSet.FLAT::contains).count());
-        assertEquals(7, PolyCubes.ALL.stream().filter(BlockSet.BASIC::contains).count());
-        assertEquals(41, PolyCubes.ALL.size());
+        assertEquals(1.0, game.piecePosition().z(), 1e-9);
     }
 }

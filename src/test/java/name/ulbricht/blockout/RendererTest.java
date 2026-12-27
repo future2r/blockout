@@ -62,7 +62,7 @@ class RendererTest {
 
     @Test
     void blockSetIsShownInAColourOfThePalette() throws Exception {
-        render(r -> r.drawScreen(Setup.FLAT_FUN, null, 0, 0, 0, 0),
+        render(r -> r.drawEmptyScreen(Setup.FLAT_FUN, 0, 0),
                 picture -> assertTrue(shows(picture, 540, 444, 628, 464, Ega.YELLOW)));
     }
 

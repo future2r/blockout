@@ -1,5 +1,7 @@
 package name.ulbricht.blockout;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Queue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -103,22 +105,34 @@ final class Speaker {
     /// 16 bit little endian samples of the effect, followed by one buffer of silence so the
     /// line buffer holds nothing but silence once the effect has been played.
     static byte[] synthesize(final Effect effect) {
-        final var n = effect.notes();
-        var total = BUFFER_FRAMES;
-        for (var i = 1; i < n.length; i += 2) {
-            total += (int) (RATE * n[i] / 1000);
+        final var notes = effect.notes();
+        var frames = BUFFER_FRAMES;
+        for (var i = 0; i < notes.length; i += 2) {
+            frames += frames(notes[i + 1]);
         }
-        final var out = new byte[total * 2];
-        var pos = 0;
-        for (var i = 0; i < n.length; i += 2) {
-            final var len = (int) (RATE * n[i + 1] / 1000);
-            final double period = n[i] > 0 ? RATE / n[i] : 0;
-            for (var s = 0; s < len; s++, pos += 2) {
-                final var v = period == 0 ? 0 : (s % period) < period / 2 ? AMPLITUDE : (short) -AMPLITUDE;
-                out[pos] = (byte) v;
-                out[pos + 1] = (byte) (v >> 8);
-            }
+        final var samples = ByteBuffer.allocate(frames * Short.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        for (var i = 0; i < notes.length; i += 2) {
+            addNote(samples, notes[i], frames(notes[i + 1]));
         }
-        return out;
+        return samples.array();
+    }
+
+    private static int frames(final int milliseconds) {
+        return (int) (RATE * milliseconds / 1000);
+    }
+
+    /// Adds a square wave, or a pause if the frequency is 0. The first half of every period is high,
+    /// the second half low.
+    private static void addNote(final ByteBuffer samples, final int frequency, final int frames) {
+        if (frequency == 0) {
+            // A pause: the new buffer holds nothing but silence
+            samples.position(samples.position() + frames * Short.BYTES);
+            return;
+        }
+        final double period = RATE / frequency;
+        for (var i = 0; i < frames; i++) {
+            final var high = i % period < period / 2;
+            samples.putShort(high ? AMPLITUDE : (short) -AMPLITUDE);
+        }
     }
 }

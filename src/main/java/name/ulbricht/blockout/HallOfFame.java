@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
@@ -79,36 +80,45 @@ final class HallOfFame {
     private void load() {
         try {
             for (final var key : this.node.keys()) {
-                try {
-                    this.tables.put(Integer.parseInt(key), parse(this.node.get(key, "")));
-                } catch (final NumberFormatException e) {
-                    reportUnreadable(e);
-                }
+                loadTable(key);
             }
         } catch (final BackingStoreException e) {
             reportUnreadable(e);
         }
     }
 
-    private List<Entry> parse(final String value) {
+    private void loadTable(final String key) {
+        try {
+            this.tables.put(Integer.parseInt(key), parseTable(this.node.get(key, "")));
+        } catch (final NumberFormatException e) {
+            reportUnreadable(e);
+        }
+    }
+
+    private List<Entry> parseTable(final String value) {
         final var list = new ArrayList<Entry>();
         for (final var line : value.split("\n")) {
-            final var f = line.split(";", 3);
-            if (f.length == 3) {
-                try {
-                    final var name = f[2].substring(0, Math.min(f[2].length(), NAME_LENGTH));
-                    final var score = Long.parseLong(f[0]);
-                    if (score > 0) {
-                        list.add(new Entry(name, score, f[1]));
-                    }
-                } catch (final NumberFormatException e) {
-                    reportUnreadable(e);
-                }
+            try {
+                parseEntry(line).ifPresent(list::add);
+            } catch (final NumberFormatException e) {
+                reportUnreadable(e);
             }
         }
         list.sort(Comparator.comparingLong(Entry::score).reversed());
         trim(list);
         return list;
+    }
+
+    /// Reads a `score;date;name` line. The result is empty if fields are missing or the score is not
+    /// positive.
+    private static Optional<Entry> parseEntry(final String line) {
+        final var fields = line.split(";", 3);
+        if (fields.length < 3) {
+            return Optional.empty();
+        }
+        final var score = Long.parseLong(fields[0]);
+        final var name = fields[2].substring(0, Math.min(fields[2].length(), NAME_LENGTH));
+        return score > 0 ? Optional.of(new Entry(name, score, fields[1])) : Optional.empty();
     }
 
     private void reportUnreadable(final Exception e) {
